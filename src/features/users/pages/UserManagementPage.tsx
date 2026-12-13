@@ -417,15 +417,15 @@ const UserManagementPage = () => {
         style={
           tableMaximized
             ? {
-                position: 'fixed',
-                top: '3vh',
-                left: '3vw',
-                width: '94vw',
-                height: '94vh',
-                zIndex: 1300,
-                display: 'flex',
-                flexDirection: 'column',
-              }
+              position: 'fixed',
+              top: '3vh',
+              left: '3vw',
+              width: '94vw',
+              height: '94vh',
+              zIndex: 1300,
+              display: 'flex',
+              flexDirection: 'column',
+            }
             : undefined
         }
       >
@@ -804,8 +804,8 @@ const UserManagementPage = () => {
           {modulePopoverUser?.name} — Module Access
         </div>
         {modulePopoverUser &&
-        (modulePopoverUser.role || '').toLowerCase() === 'admin' &&
-        !modulePopoverUser.modulePermissions ? (
+          (modulePopoverUser.role || '').toLowerCase() === 'admin' &&
+          !modulePopoverUser.modulePermissions ? (
           <p className="text-xs text-emerald-700 font-medium py-2">
             Full Admin access enabled across all {TOTAL_ERP_MODULES} ERP modules.
           </p>
