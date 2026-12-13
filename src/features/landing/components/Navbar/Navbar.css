@@ -1,0 +1,140 @@
+.zm-navbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background-color: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(10px);
+}
+
+.zm-navbar__inner {
+  height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.zm-navbar__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.zm-navbar__logo-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zm-navbar__wordmark {
+  display: flex;
+  flex-direction: column;
+  line-height: 0.95;
+}
+
+.zm-navbar__title {
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--zm-ink);
+}
+
+.zm-navbar__subtitle {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--zm-sky-dark);
+}
+
+.zm-navbar__links {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+
+.zm-navbar__link {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--zm-ink-soft);
+  transition: color 0.15s ease;
+}
+
+.zm-navbar__link:hover {
+  color: var(--zm-sky-dark);
+}
+
+.zm-navbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.zm-navbar__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 18px;
+  border-radius: var(--zm-radius-pill);
+  background-color: var(--zm-sky);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.zm-navbar__cta:hover {
+  background-color: var(--zm-sky-dark);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.zm-navbar__toggle {
+  display: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--zm-border);
+  background: #ffffff;
+  color: var(--zm-ink);
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.zm-navbar__mobile {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .zm-navbar__links,
+  .zm-navbar__actions .zm-navbar__cta {
+    display: none;
+  }
+
+  .zm-navbar__toggle {
+    display: inline-flex;
+  }
+
+  .zm-navbar__mobile {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 20px 20px;
+    background-color: #ffffff;
+    border-top: 1px solid var(--zm-border);
+  }
+
+  .zm-navbar__mobile-link {
+    padding: 10px 4px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--zm-ink-soft);
+    border-bottom: 1px solid #f1f5f9;
+  }
+
+  .zm-navbar__mobile-cta {
+    margin-top: 6px;
+    width: 100%;
+  }
+}

@@ -1,0 +1,302 @@
+/* ============================================================
+   Hero Component Styles - Premium Steevlp Redesign
+   ============================================================ */
+
+.hero-section {
+  position: relative;
+  width: 100%;
+  min-height: 130vh;
+  padding: 0 0 100px 0;
+  /* Add bottom padding to separate from next section */
+  background-color: var(--color-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+}
+
+/* ── Main Container ───────────────────────────────────────── */
+.hero__container {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  height: 130vh;
+  min-height: 920px;
+  border-radius: 0;
+  box-shadow: none;
+  margin-bottom: 0;
+}
+
+.hero__container::after {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  width: 100%;
+  height: calc(30vh + 4px);
+  background: linear-gradient(to bottom, rgba(247, 247, 245, 0), var(--color-bg));
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* ── Background & Overlay ────────────────────────────────── */
+.hero__bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.hero__bg-video {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: 0;
+  transform: scale(1.06);
+  transition: opacity 1.2s cubic-bezier(0.16, 1, 0.3, 1), transform 1.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.hero-section.is-visible .hero__bg-video {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.hero__overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--color-hero-overlay);
+  border-radius: 0;
+  z-index: 2;
+}
+
+/* ── Content Grid ────────────────────────────────────────── */
+.hero__content {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 100%;
+  padding: 0 var(--space-12) 0 clamp(4.5rem, 8vw, 11rem);
+}
+
+/* ── Left Content (Text & Entrance Animations) ───────────── */
+.hero__left {
+  max-width: 650px;
+  color: var(--color-white);
+  padding-bottom: var(--space-8);
+}
+
+.hero-section .hero__heading,
+.hero-section .hero__description,
+.hero-section .hero__buttons {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.hero-section.is-visible .hero__heading {
+  opacity: 1;
+  transform: translateY(0);
+  transition-delay: 0.15s;
+}
+
+.hero-section.is-visible .hero__description {
+  opacity: 1;
+  transform: translateY(0);
+  transition-delay: 0.3s;
+}
+
+.hero-section.is-visible .hero__buttons {
+  opacity: 1;
+  transform: translateY(0);
+  transition-delay: 0.45s;
+}
+
+.hero-section .hero__heading {
+  font-size: clamp(3rem, 5vw, 4.5rem);
+  line-height: 1.1;
+  color: var(--color-white);
+  /* Force white heading against dark image */
+  margin-bottom: var(--space-6);
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.hero-section .hero__description {
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-relaxed);
+  color: rgba(255, 255, 255, 0.882);
+  margin-bottom: var(--space-8);
+  max-width: 90%;
+}
+
+/* ── Hero Buttons ────────────────────────────────────────── */
+.hero-section .btn-hero-primary {
+  display: inline-flex;
+  align-items: center;
+  background: var(--color-white);
+  color: var(--color-text);
+  padding: 8px 8px 8px 24px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-family);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+  transition: transform var(--transition-base), box-shadow var(--transition-base);
+  gap: var(--space-4);
+}
+
+.hero-section .btn-hero-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+}
+
+.btn-arrow-circle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background-color: #000000;
+  /* Changed from orange to red */
+  color: var(--color-white);
+  border-radius: 50%;
+  font-size: 1.2rem;
+  transition: transform var(--transition-base), background-color var(--transition-fast);
+}
+
+.btn-arrow-circle:hover {
+  background-color: #000000;
+  /* Darker red on hover */
+}
+
+.btn-hero-primary:hover .btn-arrow-circle {
+  transform: translateX(4px) rotate(45deg);
+}
+
+/* ── Bottom Statistics ───────────────────────────────────── */
+.hero__stats-container {
+  width: 100%;
+  max-width: 1200px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 var(--space-4);
+  margin-top: 200px;
+}
+
+.hero__stat-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  flex: 1;
+  padding: 0 var(--space-4);
+}
+
+.stat-number {
+  font-family: var(--font-family);
+  font-size: 4rem;
+  /* Massive numbers */
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  line-height: 1;
+  margin-bottom: var(--space-2);
+}
+
+.stat-label {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  max-width: 150px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.stat-divider {
+  position: absolute;
+  right: 0;
+  top: 10%;
+  height: 80%;
+  width: 1px;
+  background-color: var(--color-border);
+}
+
+/* ── Responsive ──────────────────────────────────────────── */
+@media (max-width: 1024px) {
+  .hero__content {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+  }
+
+  .stat-number {
+    font-size: 3rem;
+  }
+}
+
+@media (max-width: 768px) {
+  .hero-section {
+    padding-top: 0;
+  }
+
+  .hero__container {
+    height: 130vh;
+    border-radius: 0;
+  }
+
+  .hero__bg {
+    border-radius: 0;
+  }
+
+  .hero__overlay {
+    border-radius: 0;
+  }
+
+  .hero__content {
+    padding: 0 var(--space-6);
+    align-items: center;
+    justify-content: center;
+  }
+
+  .hero__left {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .hero__heading {
+    font-size: 2.5rem;
+  }
+
+  .hero__description {
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .hero__stats-container {
+    flex-wrap: wrap;
+    gap: var(--space-8);
+    margin-top: 40px;
+  }
+
+  .hero__stat-block {
+    flex: 1 1 40%;
+  }
+
+  .stat-divider {
+    display: none;
+  }
+}

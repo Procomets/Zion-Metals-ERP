@@ -1,0 +1,125 @@
+/* ============================================================
+   Zion Metals Landing Page — Global Scoped Styles
+   ============================================================ */
+
+@import './variables.css';
+
+.landing-page {
+  font-family: var(--zm-font);
+  color: var(--zm-ink);
+  background-color: var(--zm-bg);
+  min-height: 100vh;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+:where(.landing-page) *,
+:where(.landing-page) *::before,
+:where(.landing-page) *::after {
+  box-sizing: border-box;
+}
+
+:where(.landing-page) h1,
+:where(.landing-page) h2,
+:where(.landing-page) h3,
+:where(.landing-page) h4 {
+  font-family: var(--zm-font);
+  color: var(--zm-ink);
+  margin: 0;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+:where(.landing-page) p {
+  margin: 0;
+  font-family: var(--zm-font);
+}
+
+:where(.landing-page) a {
+  text-decoration: none;
+  color: inherit;
+}
+
+:where(.landing-page) ul,
+:where(.landing-page) ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:where(.landing-page) button,
+:where(.landing-page) input,
+:where(.landing-page) select,
+:where(.landing-page) textarea {
+  font-family: var(--zm-font);
+}
+
+.zm-container {
+  max-width: var(--zm-container);
+  margin: 0 auto;
+  padding: 0 36px;
+  width: 100%;
+}
+
+/* Shared Pill Buttons */
+.zm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  padding: 12px 24px;
+  border-radius: var(--zm-radius-pill);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  white-space: nowrap;
+}
+
+.zm-btn:hover {
+  transform: translateY(-1px);
+}
+
+.zm-btn--dark {
+  background-color: var(--zm-dark-btn);
+  color: #ffffff;
+}
+
+.zm-btn--dark:hover {
+  background-color: #1e293b;
+  color: #ffffff;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
+}
+
+.zm-btn--white {
+  background-color: #ffffff;
+  color: var(--zm-ink);
+}
+
+.zm-btn--white:hover {
+  background-color: #f8fafc;
+  color: var(--zm-ink);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+}
+
+.zm-btn--glass {
+  background-color: rgba(15, 23, 42, 0.72);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(10px);
+}
+
+.zm-btn--glass:hover {
+  background-color: rgba(15, 23, 42, 0.9);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+@media (max-width: 640px) {
+  .zm-container {
+    padding: 0 16px;
+  }
+}

@@ -1,0 +1,38 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Environment files — NEVER commit .env.local (contains secrets)
+.env
+.env.local
+.env.*.local
+# .env.example is intentionally NOT here — it's a safe template
+
+# Debug and fix scripts (one-off, should not be committed)
+fix.js
+fix.cjs
+fix.py
+fix_pages.js
+fix_pages2.js
+test-firebase.cjs

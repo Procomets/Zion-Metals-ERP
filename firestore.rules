@@ -1,0 +1,212 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helper functions ─────────────────────────────────────────────────────
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function callerProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return isAuthenticated() && (!('status' in callerProfile()) || callerProfile().status != 'Inactive');
+    }
+
+    function isAdmin() {
+      return isActiveUser() && ('role' in callerProfile()) && callerProfile().role.lower() == 'admin';
+    }
+
+    function isAccounts() {
+      return isActiveUser() && callerProfile().role.lower().matches('.*accounts.*');
+    }
+
+    function isProductionManager() {
+      return isActiveUser() && callerProfile().role.lower().matches('.*production.*');
+    }
+
+    function canModule(modKey, action) {
+      return isActiveUser() &&
+        ('modulePermissions' in callerProfile()) &&
+        (modKey in callerProfile().modulePermissions) &&
+        callerProfile().modulePermissions[modKey][action] == true;
+    }
+
+    // ── users collection ─────────────────────────────────────────────────────
+    match /users/{uid} {
+      allow read: if isAuthenticated() && (request.auth.uid == uid || isAdmin() || canModule('users', 'view'));
+      allow create: if isAuthenticated() && (request.auth.uid == uid || isAdmin() || canModule('users', 'edit'));
+      allow update: if isAdmin() || canModule('users', 'edit');
+      allow delete: if isAdmin() || canModule('users', 'delete');
+    }
+
+    // ── settings collection ──────────────────────────────────────────────────
+    match /settings/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() || canModule('masterController', 'edit');
+    }
+
+    // ── Production, Quality & Cost data ──────────────────────────────────────
+    match /productionLedger/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isProductionManager() || canModule('productionLedger', 'edit');
+      allow delete: if isAdmin() || isProductionManager() || canModule('productionLedger', 'delete');
+    }
+
+    match /costLedger/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isProductionManager() || canModule('costLedger', 'edit');
+      allow delete: if isAdmin() || isProductionManager() || canModule('costLedger', 'delete');
+    }
+
+    match /drassLedger/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isProductionManager() || canModule('finishedGoods', 'edit');
+      allow delete: if isAdmin() || isProductionManager() || canModule('finishedGoods', 'delete');
+    }
+
+    match /qualityControl/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isProductionManager() || canModule('qualityControl', 'edit');
+      allow delete: if isAdmin() || isProductionManager() || canModule('qualityControl', 'delete');
+    }
+
+    match /notifications/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isProductionManager() || canModule('qcNotifications', 'edit') || canModule('qualityControl', 'edit');
+      allow delete: if isAdmin() || isProductionManager() || canModule('qcNotifications', 'delete');
+    }
+
+    match /finishedGoods/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isProductionManager() || canModule('finishedGoods', 'edit');
+      allow delete: if isAdmin() || isProductionManager() || canModule('finishedGoods', 'delete');
+    }
+
+    match /dispatchLedger/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isAccounts() || isProductionManager() || canModule('dispatch', 'edit');
+      allow delete: if isAdmin() || isAccounts() || isProductionManager() || canModule('dispatch', 'delete');
+    }
+
+    match /dispatch/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isAccounts() || isProductionManager() || canModule('dispatch', 'edit');
+      allow delete: if isAdmin() || isAccounts() || isProductionManager() || canModule('dispatch', 'delete');
+    }
+
+    // ── Warehouse & Inventory ────────────────────────────────────────────────
+    match /warehouse/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isProductionManager() || isAccounts() || canModule('warehouse', 'edit');
+      allow delete: if isAdmin() || isProductionManager() || isAccounts() || canModule('warehouse', 'delete');
+    }
+
+    match /inventory/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isProductionManager() || isAccounts() || canModule('warehouse', 'edit');
+      allow delete: if isAdmin() || isProductionManager() || isAccounts() || canModule('warehouse', 'delete');
+    }
+
+    match /materialReceipts/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isProductionManager() || isAccounts() || canModule('warehouse', 'edit');
+      allow delete: if isAdmin() || isProductionManager() || isAccounts() || canModule('warehouse', 'delete');
+    }
+
+    // ── Procurement, Sales & Expenses ────────────────────────────────────────
+    match /purchaseOrders/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isAccounts() || canModule('purchaseOrder', 'edit');
+      allow delete: if isAdmin() || isAccounts() || canModule('purchaseOrder', 'delete');
+    }
+
+    match /proformaInvoices/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isAccounts() || canModule('proformaInvoice', 'edit');
+      allow delete: if isAdmin() || isAccounts() || canModule('proformaInvoice', 'delete');
+    }
+
+    match /monthlyExpenseRegister/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isAccounts() || canModule('expenseRegister', 'edit');
+      allow delete: if isAdmin() || isAccounts() || canModule('expenseRegister', 'delete');
+    }
+
+    match /expenseRegister/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isAccounts() || canModule('expenseRegister', 'edit');
+      allow delete: if isAdmin() || isAccounts() || canModule('expenseRegister', 'delete');
+    }
+
+    // ── HR / Payroll ─────────────────────────────────────────────────────────
+    match /employees/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isAccounts() || canModule('employeeMaster', 'edit');
+      allow delete: if isAdmin() || isAccounts() || canModule('employeeMaster', 'delete');
+    }
+
+    match /attendance/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isAccounts() || canModule('attendance', 'edit');
+      allow delete: if isAdmin() || isAccounts() || canModule('attendance', 'delete');
+    }
+
+    match /salarySheets/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isAccounts() || canModule('salarySheet', 'edit');
+      allow delete: if isAdmin() || isAccounts() || canModule('salarySheet', 'delete');
+    }
+
+    match /productionWages/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isAccounts() || canModule('productionWages', 'edit');
+      allow delete: if isAdmin() || isAccounts() || canModule('productionWages', 'delete');
+    }
+
+    // ── Masters / Reference data ─────────────────────────────────────────────
+    match /materialMaster/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || canModule('masterController', 'edit');
+      allow delete: if isAdmin() || canModule('masterController', 'delete');
+    }
+
+    match /materials/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || canModule('masterController', 'edit');
+      allow delete: if isAdmin() || canModule('masterController', 'delete');
+    }
+
+    match /alloyMaster/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || canModule('alloyMaster', 'edit');
+      allow delete: if isAdmin() || canModule('alloyMaster', 'delete');
+    }
+
+    match /alloys/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || canModule('alloyMaster', 'edit');
+      allow delete: if isAdmin() || canModule('alloyMaster', 'delete');
+    }
+
+    match /vendorMaster/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isAccounts() || canModule('vendorMaster', 'edit');
+      allow delete: if isAdmin() || isAccounts() || canModule('vendorMaster', 'delete');
+    }
+
+    match /vendors/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isAccounts() || canModule('vendorMaster', 'edit');
+      allow delete: if isAdmin() || isAccounts() || canModule('vendorMaster', 'delete');
+    }
+
+    // ── Catch-all: deny everything else ─────────────────────────────────────
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
