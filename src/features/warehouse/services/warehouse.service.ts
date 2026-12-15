@@ -12,7 +12,9 @@ import {
   Timestamp,
   setDoc,
   where,
+  onSnapshot,
   type DocumentReference,
+  type Unsubscribe,
 } from 'firebase/firestore';
 import { db } from '../../../firebase/firebaseConfig';
 import type { InventoryItem, MaterialReceipt } from '../types/warehouse.types';
@@ -56,18 +58,20 @@ export const fetchInventory = async (): Promise<InventoryItem[]> => {
         efficiencyPercentage: m.efficiencyPercentage ?? matchedInv.efficiencyPercentage,
       } as InventoryItem;
     } else {
-      // Synthesize a new inventory item with 0 stock
+      // Synthesize a new inventory item using Master Controller's initial available qty if set
       const now = Timestamp.now();
+      const initialStock = Number(m.currentAvailableQty ?? 0);
+      const minStock = Number(m.minimumStockKg) || 0;
       return {
         id: m.id, // Use the material master's Firebase document ID
         materialId: m.materialId || m.id,
         materialCode: m.materialCode,
         materialName: m.materialName,
-        currentStockKg: 0,
-        minimumStockKg: m.minimumStockKg,
+        currentStockKg: initialStock,
+        minimumStockKg: minStock,
         averageCost: 0,
         efficiencyPercentage: m.efficiencyPercentage,
-        status: 'Out Of Stock',
+        status: computeStockStatus(initialStock, minStock),
         lastReceiptDate: null,
         createdAt: m.createdAt || now,
         updatedAt: m.updatedAt || now,
@@ -128,10 +132,20 @@ export const updateInventoryItem = async (
   id: string,
   updates: Partial<Pick<InventoryItem, 'minimumStockKg' | 'currentStockKg' | 'averageCost'>>
 ): Promise<void> => {
-  await updateDoc(doc(db, INVENTORY_COL, id), {
+  const ref = doc(db, INVENTORY_COL, id);
+  const existing = await getDoc(ref);
+  await updateDoc(ref, {
     ...updates,
     updatedAt: serverTimestamp(),
   });
+  if (updates.currentStockKg !== undefined && existing.exists()) {
+    const data = existing.data();
+    await syncMasterAvailableQty(
+      String(data.materialCode || ''),
+      Number(updates.currentStockKg) || 0,
+      typeof data.materialId === 'string' ? data.materialId : id
+    );
+  }
 };
 
 // ─── Update a material receipt ────────────────────────────────────────────────
@@ -201,11 +215,150 @@ const computeStockStatus = (current: number, minimum: number) => {
   return 'Healthy';
 };
 
+// ─── Sync Material Master's currentAvailableQty with Warehouse stock ───────────
+const syncMasterAvailableQty = async (
+  materialCode: string,
+  newStock: number,
+  materialId?: string
+): Promise<void> => {
+  try {
+    const normCode = (materialCode || '').trim().toUpperCase();
+    if (!normCode && !materialId) return;
+
+    const mmSnap = await getDocs(collection(db, MATERIAL_MASTER_COL));
+    const mmDoc = mmSnap.docs.find((d) => {
+      const data = d.data();
+      return (
+        (materialId && (d.id === materialId || data.materialId === materialId)) ||
+        (normCode &&
+          typeof data.materialCode === 'string' &&
+          data.materialCode.trim().toUpperCase() === normCode)
+      );
+    });
+
+    if (mmDoc) {
+      await updateDoc(mmDoc.ref, {
+        currentAvailableQty: newStock,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    console.warn('Could not sync currentAvailableQty to materialMaster:', err);
+  }
+};
+
+// ─── Set Warehouse stock & metadata from Master Controller ─────────────────────
+export const setWarehouseStockForMaterial = async (params: {
+  materialDocId: string;
+  materialId: string;
+  materialCode: string;
+  materialName: string;
+  minimumStockKg: number;
+  efficiencyPercentage: number;
+  currentStockKg?: number;
+}): Promise<void> => {
+  const normCode = (params.materialCode || '').trim().toUpperCase();
+  const allInvSnap = await getDocs(collection(db, INVENTORY_COL));
+  const matchedDoc = allInvSnap.docs.find((d) => {
+    const data = d.data();
+    return (
+      d.id === params.materialDocId ||
+      (params.materialId && (d.id === params.materialId || data.materialId === params.materialId)) ||
+      (normCode &&
+        typeof data.materialCode === 'string' &&
+        data.materialCode.trim().toUpperCase() === normCode)
+    );
+  });
+
+  if (matchedDoc) {
+    const invData = matchedDoc.data();
+    const resolvedStock =
+      params.currentStockKg !== undefined
+        ? Math.max(0, Number(params.currentStockKg) || 0)
+        : Number(invData.currentStockKg) || 0;
+    const minStock = Number(params.minimumStockKg) || 0;
+
+    await updateDoc(matchedDoc.ref, {
+      materialId: params.materialId || invData.materialId || params.materialDocId,
+      materialCode: normCode || params.materialCode,
+      materialName: params.materialName,
+      minimumStockKg: minStock,
+      efficiencyPercentage: Number(params.efficiencyPercentage) || 0,
+      currentStockKg: resolvedStock,
+      status: computeStockStatus(resolvedStock, minStock),
+      updatedAt: serverTimestamp(),
+    });
+  } else {
+    const stock = Math.max(0, Number(params.currentStockKg ?? 0) || 0);
+    const minStock = Number(params.minimumStockKg) || 0;
+    await setDoc(doc(db, INVENTORY_COL, params.materialDocId), {
+      materialId: params.materialId || params.materialDocId,
+      materialCode: normCode || params.materialCode,
+      materialName: params.materialName,
+      currentStockKg: stock,
+      minimumStockKg: minStock,
+      averageCost: 0,
+      efficiencyPercentage: Number(params.efficiencyPercentage) || 0,
+      status: computeStockStatus(stock, minStock),
+      lastReceiptDate: null,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+};
+
+// ─── Subscribe to live warehouse stock map ────────────────────────────────────
+export const subscribeWarehouseStockMap = (
+  callback: (stockMap: Record<string, number>) => void,
+  onError?: (error: Error) => void
+): Unsubscribe => {
+  return onSnapshot(
+    collection(db, INVENTORY_COL),
+    (snap) => {
+      const map: Record<string, number> = {};
+      snap.docs.forEach((d) => {
+        const data = d.data();
+        const stock = Number(data.currentStockKg) || 0;
+        map[d.id] = stock;
+        if (typeof data.materialId === 'string' && data.materialId) {
+          map[data.materialId] = stock;
+        }
+        if (typeof data.materialCode === 'string' && data.materialCode) {
+          map[data.materialCode.trim().toUpperCase()] = stock;
+        }
+      });
+      callback(map);
+    },
+    (error) => {
+      console.warn('Warehouse stock subscription error:', error.message);
+      onError?.(error);
+    }
+  );
+};
+
 // ─── Fetch warehouse stock map (keyed by materialId and uppercase materialCode) ─
 export const fetchWarehouseStockMap = async (): Promise<Record<string, number>> => {
-  const snap = await getDocs(collection(db, INVENTORY_COL));
+  const [invSnap, mmSnap] = await Promise.all([
+    getDocs(collection(db, INVENTORY_COL)),
+    getDocs(collection(db, MATERIAL_MASTER_COL)),
+  ]);
   const map: Record<string, number> = {};
-  snap.docs.forEach((d) => {
+
+  // Seed fallback from materialMaster for materials without an inventory document yet
+  mmSnap.docs.forEach((d) => {
+    const data = d.data();
+    const stock = Number(data.currentAvailableQty) || 0;
+    map[d.id] = stock;
+    if (typeof data.materialId === 'string' && data.materialId) {
+      map[data.materialId] = stock;
+    }
+    if (typeof data.materialCode === 'string' && data.materialCode) {
+      map[data.materialCode.trim().toUpperCase()] = stock;
+    }
+  });
+
+  // Authoritative Warehouse inventory values overwrite fallbacks
+  invSnap.docs.forEach((d) => {
     const data = d.data();
     const stock = Number(data.currentStockKg) || 0;
     map[d.id] = stock;
@@ -266,6 +419,11 @@ export const adjustInventoryStock = async (
       status: computeStockStatus(newStock, minStock),
       updatedAt: serverTimestamp(),
     });
+    await syncMasterAvailableQty(
+      normCode || String(invData.materialCode || ''),
+      newStock,
+      materialId || (typeof invData.materialId === 'string' ? invData.materialId : matchedDoc.id)
+    );
   } else {
     // If inventory item does not exist, look up material in materialMaster to create it
     const mmSnap = await getDocs(collection(db, MATERIAL_MASTER_COL));
@@ -282,7 +440,8 @@ export const adjustInventoryStock = async (
     if (mmDoc) {
       const mmData = mmDoc.data();
       const mmId = mmDoc.id;
-      const newStock = Math.max(0, Number(changeKg.toFixed(4)));
+      const baseStock = Number(mmData.currentAvailableQty) || 0;
+      const newStock = Math.max(0, Number((baseStock + changeKg).toFixed(4)));
       const minStock = Number(mmData.minimumStockKg) || 0;
 
       const newInventoryItem = {
@@ -299,6 +458,11 @@ export const adjustInventoryStock = async (
         updatedAt: serverTimestamp(),
       };
       await setDoc(doc(db, INVENTORY_COL, mmId), newInventoryItem);
+      await syncMasterAvailableQty(
+        String(mmData.materialCode || normCode),
+        newStock,
+        mmData.materialId || mmId
+      );
     }
   }
 };

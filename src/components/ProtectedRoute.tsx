@@ -95,9 +95,6 @@ export const ProductionProtectedRoute = () => {
 
   const role = (profile?.role || '').toLowerCase();
   if (role.includes('admin')) {
-    if (location.pathname === '/production/qc-notifications' || location.pathname.startsWith('/production/qc-notifications')) {
-      return <Navigate to="/qc-notifications" replace />;
-    }
     if (location.pathname === '/production/quality-control' || location.pathname.startsWith('/production/quality-control')) {
       return <Navigate to="/quality-control" replace />;
     }

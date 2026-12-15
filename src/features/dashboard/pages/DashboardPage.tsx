@@ -68,7 +68,7 @@ const DashboardPage = () => {
   };
 
   return (
-    <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: '100%' }}>
+    <Box sx={{ maxWidth: '100%' }}>
 
       {/* ── Page Header ── */}
       <Box sx={{ mb: 3, display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 2 }}>

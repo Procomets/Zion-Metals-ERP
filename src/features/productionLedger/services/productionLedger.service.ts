@@ -17,7 +17,11 @@ import type {
   ProductionLedgerEntry,
   ProductionLedgerFormData,
 } from '../types/productionLedger.types';
-import { calcTotalInput, calcEfficiency } from '../types/productionLedger.types';
+import {
+  calcTotalInput,
+  calcEfficiency,
+  calcEfficiencyStatus,
+} from '../types/productionLedger.types';
 import { syncFinishedGoodsForHeat } from '../../finishedGoods/services/finishedGoods.service';
 import { syncCostLedgerFromProduction } from '../../costLedger/services/costLedger.service';
 import { adjustInventoryStock, addMaterialReceipt, fetchWarehouseStockMap } from '../../warehouse/services/warehouse.service';
@@ -51,9 +55,13 @@ export const fetchProductionLedger = async (): Promise<ProductionLedgerEntry[]> 
   return snap.docs.map((d) => {
     const data = d.data();
     const efficiencyVal = data.efficiencyPercentage !== undefined ? Number(data.efficiencyPercentage) : 0;
+    const serialNoNum = Number(data.serialNo) || 0;
     return {
       id: d.id,
       ...data,
+      productionId:
+        data.productionId ||
+        (serialNoNum > 0 ? `PRD-${String(serialNoNum).padStart(3, '0')}` : ''),
       // Normalize: ensure materials is always an array (handles old flat-field documents)
       materials: Array.isArray(data.materials) ? data.materials : [],
       noOfPieces: data.noOfPieces !== undefined ? Number(data.noOfPieces) : (data.totalPieces !== undefined ? Number(data.totalPieces) : 0),
@@ -93,6 +101,12 @@ export const addProductionEntry = async (
 
   const totalInput = calcTotalInput(materialsToPersist);
   const efficiencyPercentage = calcEfficiency(Number(form.goodIngots), totalInput);
+  const computedEffStatus = calcEfficiencyStatus(
+    efficiencyPercentage,
+    totalInput,
+    Number(form.goodIngots),
+    Number(form.expectedEfficiencyPercentage) || 90
+  );
 
   // Validate against current Warehouse stock before creating the production entry
   const stockMap = await fetchWarehouseStockMap();
@@ -113,6 +127,8 @@ export const addProductionEntry = async (
 
   const payload = {
     serialNo: nextSerial,
+    productionId:
+      form.productionId?.trim() || `PRD-${String(nextSerial).padStart(3, '0')}`,
     heatNo: form.heatNo.trim(),
     date: dateTs,
     alloyType: form.alloyType.trim(),
@@ -122,7 +138,7 @@ export const addProductionEntry = async (
     goodIngots: Number(form.goodIngots),
     totalPieces: Number(form.noOfPieces) || Number(form.totalPieces) || 0,
     noOfPieces: Number(form.noOfPieces) || 0,
-    efficiencyStatus: form.efficiencyStatus?.trim() ?? '',
+    efficiencyStatus: form.efficiencyStatus?.trim() || computedEffStatus,
     efficiencyPercentage,
     remarks: form.remarks?.trim() ?? '',
     createdAt: now,
@@ -144,23 +160,6 @@ export const addProductionEntry = async (
   };
 
   const ref = await addDoc(collection(db, COL), payload);
-
-  // Generate QC notification for Supervisor in supervisor app
-  try {
-    await addDoc(collection(db, 'notifications'), {
-      alloyType: form.alloyType.trim(),
-      createdAt: serverTimestamp(),
-      heatNo: form.heatNo.trim(),
-      isRead: false,
-      message: `Quality Control Entry Required Heat No: ${form.heatNo.trim()} Awaiting QC Entry`,
-      productionLedgerId: ref.id,
-      referenceId: ref.id,
-      targetRole: 'Supervisor',
-      type: 'qc_entry',
-    });
-  } catch (err) {
-    console.error("Failed to create QC notification for supervisor on production add:", err);
-  }
 
   // Sync with Warehouse Inventory
   try {
@@ -234,6 +233,12 @@ export const updateProductionEntry = async (
 
   const totalInput = calcTotalInput(materialsToPersist);
   const efficiencyPercentage = calcEfficiency(Number(form.goodIngots), totalInput);
+  const computedEffStatus = calcEfficiencyStatus(
+    efficiencyPercentage,
+    totalInput,
+    Number(form.goodIngots),
+    Number(form.expectedEfficiencyPercentage) || 90
+  );
 
   // Fetch old heatNo and materials/badIngots for stock adjustment
   let oldHeatNo: string | undefined;
@@ -281,6 +286,9 @@ export const updateProductionEntry = async (
   }
 
   await updateDoc(doc(db, COL, id), {
+    productionId:
+      form.productionId?.trim() ||
+      (oldSerialNo > 0 ? `PRD-${String(oldSerialNo).padStart(3, '0')}` : ''),
     heatNo: form.heatNo.trim(),
     date: dateTs,
     alloyType: form.alloyType.trim(),
@@ -290,7 +298,7 @@ export const updateProductionEntry = async (
     goodIngots: Number(form.goodIngots),
     totalPieces: Number(form.noOfPieces) || Number(form.totalPieces) || 0,
     noOfPieces: Number(form.noOfPieces) || 0,
-    efficiencyStatus: form.efficiencyStatus?.trim() ?? '',
+    efficiencyStatus: form.efficiencyStatus?.trim() || computedEffStatus,
     efficiencyPercentage,
     remarks: form.remarks?.trim() ?? '',
     updatedAt: serverTimestamp(),
@@ -356,7 +364,7 @@ export const updateProductionEntry = async (
     goodIngots: Number(form.goodIngots),
     totalPieces: Number(form.noOfPieces) || Number(form.totalPieces) || 0,
     noOfPieces: Number(form.noOfPieces) || 0,
-    efficiencyStatus: form.efficiencyStatus?.trim() ?? '',
+    efficiencyStatus: form.efficiencyStatus?.trim() || computedEffStatus,
     efficiencyPercentage,
     remarks: form.remarks?.trim() ?? '',
 
@@ -389,27 +397,6 @@ export const updateProductionEntry = async (
     await syncFinishedGoodsForHeat(form.heatNo.trim(), oldHeatNo);
   } catch (err) {
     console.error("Failed to auto-sync finished goods on production update:", err);
-  }
-
-  // Update existing QC notification if heatNo changed (do not recreate deleted notifications)
-  if (oldHeatNo && oldHeatNo !== form.heatNo.trim()) {
-    try {
-      const notifQ = query(
-        collection(db, 'notifications'),
-        where('heatNo', '==', oldHeatNo.trim()),
-        where('type', '==', 'qc_entry')
-      );
-      const notifSnap = await getDocs(notifQ);
-      for (const d of notifSnap.docs) {
-        await updateDoc(doc(db, 'notifications', d.id), {
-          heatNo: form.heatNo.trim(),
-          alloyType: form.alloyType.trim(),
-          message: `Quality Control Entry Required Heat No: ${form.heatNo.trim()} Awaiting QC Entry`,
-        });
-      }
-    } catch (err) {
-      console.error("Failed to update QC notification on production update:", err);
-    }
   }
 };
 
@@ -466,58 +453,5 @@ export const deleteProductionEntry = async (id: string): Promise<void> => {
   }
 };
 
-/**
- * Backfills missing QC notifications for recent production entries
- */
-export const syncMissingQcNotifications = async (): Promise<number> => {
-  try {
-    const qProd = query(collection(db, COL), orderBy('serialNo', 'desc'));
-    const snap = await getDocs(qProd);
-    if (snap.empty) return 0;
 
-    let createdCount = 0;
-    const recentDocs = snap.docs.slice(0, 20);
-
-    for (const prodDoc of recentDocs) {
-      const data = prodDoc.data();
-      // Skip if already notified (prevents resurrecting user-deleted notifications)
-      if (data.notified === true) continue;
-
-      const heatNo = data.heatNo?.trim();
-      if (!heatNo) continue;
-
-      const qcSnap = await getDocs(
-        query(collection(db, 'qualityControl'), where('heatNo', '==', heatNo))
-      );
-      if (!qcSnap.empty) continue;
-
-      const notifQ = query(
-        collection(db, 'notifications'),
-        where('heatNo', '==', heatNo),
-        where('type', '==', 'qc_entry')
-      );
-      const notifSnap = await getDocs(notifQ);
-
-      if (notifSnap.empty) {
-        await addDoc(collection(db, 'notifications'), {
-          alloyType: data.alloyType?.trim() || '',
-          createdAt: serverTimestamp(),
-          heatNo,
-          isRead: false,
-          message: `Quality Control Entry Required Heat No: ${heatNo} Awaiting QC Entry`,
-          productionLedgerId: prodDoc.id,
-          referenceId: prodDoc.id,
-          targetRole: 'Supervisor',
-          type: 'qc_entry',
-        });
-        await updateDoc(doc(db, COL, prodDoc.id), { notified: true });
-        createdCount++;
-      }
-    }
-    return createdCount;
-  } catch (err) {
-    console.error("Failed to sync missing QC notifications:", err);
-    return 0;
-  }
-};
 

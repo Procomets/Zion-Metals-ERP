@@ -83,38 +83,6 @@ export const approveQualityControl = async (id: string, verifiedBy: string, rema
     overallStatus: 'PASS',
     updatedAt: serverTimestamp(),
   });
-
-  if (heatNo) {
-    try {
-      // 1. Mark qc_entry and qc_verification notifications as read
-      const notifQ = query(
-        collection(db, 'notifications'), 
-        where('heatNo', '==', heatNo),
-        where('type', 'in', ['qc_entry', 'qc_verification'])
-      );
-      const notifSnap = await getDocs(notifQ);
-      for (const notifDoc of notifSnap.docs) {
-        await updateDoc(doc(db, 'notifications', notifDoc.id), {
-          isRead: true
-        });
-      }
-
-      // 2. Create cost_ledger notification
-      await addDoc(collection(db, 'notifications'), {
-        alloyType,
-        createdAt: serverTimestamp(),
-        heatNo,
-        isRead: false,
-        message: `Cost Ledger Entry Required Heat No: ${heatNo} QC Verified - Please enter cost details.`,
-        productionLedgerId,
-        referenceId: id,
-        targetRole: 'Production Manager',
-        type: 'cost_ledger'
-      });
-    } catch (err) {
-      console.error("Failed to process notifications on QC approval:", err);
-    }
-  }
 };
 
 // ─── Delete QC Entry ──────────────────────────────────────────────────────────

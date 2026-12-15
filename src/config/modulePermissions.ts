@@ -33,13 +33,6 @@ export const ERP_MODULES: ErpModuleDef[] = [
     category: 'OPERATIONS',
   },
   {
-    key: 'qcNotifications',
-    label: 'Notifications',
-    description: 'Quality control alerts and pending heat inspection queue',
-    path: '/qc-notifications',
-    category: 'OPERATIONS',
-  },
-  {
     key: 'qualityControl',
     label: 'Quality Control',
     description: 'Spectrometer testing, alloy verification, and batch approvals',
@@ -157,6 +150,13 @@ export const ERP_MODULES: ErpModuleDef[] = [
     path: '/users',
     category: 'MASTERS & SETTINGS',
   },
+  {
+    key: 'generalSettings',
+    label: 'General Settings',
+    description: 'Manage Supervisor Master, Furnace Master, and Operator Master lists',
+    path: '/general-settings',
+    category: 'MASTERS & SETTINGS',
+  },
 ];
 
 export const MODULE_CATEGORIES: ErpModuleDef['category'][] = [
@@ -226,7 +226,6 @@ export const buildPresetPermissions = (preset: PresetKey): ModulePermissionsMap 
   if (preset === 'supervisor') {
     const keys = [
       'productionLedger',
-      'qcNotifications',
       'qualityControl',
       'warehouse',
       'finishedGoods',

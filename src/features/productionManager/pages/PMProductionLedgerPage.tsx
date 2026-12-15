@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import {
   Box, Card, Typography, TextField, InputAdornment, Select, MenuItem, FormControl,
   InputLabel, Chip, IconButton, Button, Tooltip, Table, TableBody, TableCell,
@@ -9,7 +9,7 @@ import { useNavigate } from "react-router-dom";
 import { subscribeToProductionLedger } from "../services/productionManager.service";
 import type { ProductionManagerEntry } from "../types/productionManager.types";
 
-const BLUE = "#1565C0";
+const BLUE = "#0B0F17";
 
 const STATUS_CHIP: Record<string, { color: "warning" | "primary" | "success" | "error" | "default"; label: string }> = {
   Pending: { color: "warning", label: "Pending" },

@@ -149,39 +149,18 @@ const InventoryOverview = ({ inventory, receipts }: OverviewProps) => {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
       {kpis.map((k, idx) => (
-        <Card key={idx} sx={{
-          border: '1px solid #e2e8f0',
-          borderRadius: '16px',
-          boxShadow: '0 1px 2px rgba(15,23,42,0.03)',
-          backgroundColor: '#ffffff',
-          transition: 'box-shadow 0.2s',
-          '&:hover': { boxShadow: '0 4px 12px rgba(15,23,42,0.06)' },
-        }}>
-          <CardContent sx={{ p: 2.25, '&:last-child': { pb: 2.25 } }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <Box sx={{
-                width: 40, height: 40, borderRadius: '10px',
-                backgroundColor: k.iconBg, display: 'flex',
-                alignItems: 'center', justifyContent: 'center', color: k.color, flexShrink: 0,
-              }}>
-                {k.icon}
-              </Box>
-              <Box sx={{
-                px: 1.25, py: 0.35, borderRadius: 20, fontSize: '0.62rem',
-                fontWeight: 700, backgroundColor: k.tagBg, color: k.tagColor,
-                letterSpacing: 0.3,
-              }}>
-                {k.sublabel}
-              </Box>
-            </Box>
-            <Typography sx={{ fontSize: '1.5rem', fontWeight: 700, color: k.color, mt: 1.5, lineHeight: 1 }}>
-              {k.value}
-            </Typography>
-            <Typography sx={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600, mt: 0.5 }}>
-              {k.label}
-            </Typography>
-          </CardContent>
-        </Card>
+        <div
+          key={idx}
+          className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+        >
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            {k.label}
+          </p>
+          <p className="text-2xl font-bold mt-1 leading-tight" style={{ color: k.color }}>
+            {k.value}
+          </p>
+          <p className="text-xs text-slate-400 mt-1">{k.sublabel}</p>
+        </div>
       ))}
     </div>
   );

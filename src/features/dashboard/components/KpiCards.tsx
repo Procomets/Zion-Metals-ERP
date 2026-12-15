@@ -1,21 +1,6 @@
-import { Box, Card, CardContent, Skeleton, Typography } from '@mui/material';
-import {
-  Factory, Package, Layers, TrendingUp, Inbox, Truck,
-  IndianRupee, Clock, CheckCircle2, ArrowUpRight, ArrowDownRight, Minus,
-} from 'lucide-react';
+import { Box, Skeleton, Typography } from '@mui/material';
+import { ArrowUpRight, ArrowDownRight, Minus } from 'lucide-react';
 import type { KpiData } from '../types/dashboard.types';
-
-const ICONS: Record<string, React.ReactNode> = {
-  factory: <Factory size={18} />,
-  package: <Package size={18} />,
-  layers: <Layers size={18} />,
-  trending: <TrendingUp size={18} />,
-  inbox: <Inbox size={18} />,
-  truck: <Truck size={18} />,
-  rupee: <IndianRupee size={18} />,
-  clock: <Clock size={18} />,
-  check: <CheckCircle2 size={18} />,
-};
 
 const formatValue = (kpi: KpiData): string => {
   const v = kpi.value;
@@ -47,59 +32,39 @@ const KpiCard = ({ kpi, loading }: KpiCardProps) => {
   const ChangIcon = isNeutral ? Minus : isPositive ? ArrowUpRight : ArrowDownRight;
 
   return (
-    <Card className="pdf-printable-card" sx={{
-      borderRadius: 1.5,
-      boxShadow: '0 1px 6px rgba(0,0,0,0.06)',
-      border: '1px solid #e2e8f0',
-      height: '100%',
-      transition: 'transform 0.18s ease, box-shadow 0.18s ease',
-      '&:hover': { transform: 'translateY(-2px)', boxShadow: '0 6px 20px rgba(0,0,0,0.1)' },
-      overflow: 'hidden',
-      position: 'relative',
-    }}>
-      {/* Left accent */}
-      <Box sx={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, background: kpi.color }} />
+    <div className="pdf-printable-card rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] h-full flex flex-col justify-between">
+      <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider leading-snug">
+        {kpi.label}
+      </p>
 
-      <CardContent sx={{ pl: 3, pr: 2.5, py: 2.5, '&:last-child': { pb: 2.5 } }}>
-        {/* Icon + label */}
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1.5 }}>
-          <Typography sx={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.8, lineHeight: 1.3 }}>
-            {kpi.label}
-          </Typography>
-          <Box sx={{ p: 1, borderRadius: 2, background: `${kpi.color}18`, color: kpi.color, display: 'flex', flexShrink: 0 }}>
-            {ICONS[kpi.icon]}
+      {/* Value */}
+      {loading ? (
+        <Skeleton width={100} height={32} className="mt-1.5" />
+      ) : (
+        <p className="text-2xl font-bold text-slate-900 tracking-tight mt-1 leading-tight">
+          {formatValue(kpi)}
+        </p>
+      )}
+
+      {/* Trend */}
+      {loading ? (
+        <Skeleton width={80} height={16} sx={{ mt: 1 }} />
+      ) : (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 1 }}>
+          <Box sx={{ color: changeColor, display: 'flex', alignItems: 'center' }}>
+            <ChangIcon size={13} />
           </Box>
-        </Box>
-
-        {/* Value */}
-        {loading ? (
-          <Skeleton width={100} height={36} />
-        ) : (
-          <Typography sx={{ fontSize: '1.625rem', fontWeight: 600, color: '#0f172a', letterSpacing: -0.5, lineHeight: 1.15 }}>
-            {formatValue(kpi)}
+          <Typography sx={{ fontSize: '0.7rem', fontWeight: 700, color: changeColor }}>
+            {isNeutral ? '—' : `${Math.abs(change).toFixed(1)}%`}
           </Typography>
-        )}
-
-        {/* Trend */}
-        {loading ? (
-          <Skeleton width={80} height={16} sx={{ mt: 1 }} />
-        ) : (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 1 }}>
-            <Box sx={{ color: changeColor, display: 'flex', alignItems: 'center' }}>
-              <ChangIcon size={13} />
-            </Box>
-            <Typography sx={{ fontSize: '0.68rem', fontWeight: 700, color: changeColor }}>
-              {isNeutral ? '—' : `${Math.abs(change).toFixed(1)}%`}
+          {!isNeutral && (
+            <Typography sx={{ fontSize: '0.68rem', color: '#94a3b8', fontWeight: 500 }}>
+              vs prev period
             </Typography>
-            {!isNeutral && (
-              <Typography sx={{ fontSize: '0.65rem', color: '#94a3b8', fontWeight: 500 }}>
-                vs prev period
-              </Typography>
-            )}
-          </Box>
-        )}
-      </CardContent>
-    </Card>
+          )}
+        </Box>
+      )}
+    </div>
   );
 };
 

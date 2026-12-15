@@ -35,9 +35,10 @@ import {
   updateProductionEntry,
   deleteProductionEntry,
 } from '../services/productionLedger.service';
-import type {
-  ProductionLedgerEntry,
-  ProductionLedgerFormData,
+import {
+  generateNextProductionId,
+  type ProductionLedgerEntry,
+  type ProductionLedgerFormData,
 } from '../types/productionLedger.types';
 import { useMaterials } from '../../../context/MaterialContext';
 import ProductionEntryDialog from '../components/ProductionEntryDialog';
@@ -45,7 +46,14 @@ import { fetchFinishedGoods } from '../../finishedGoods/services/finishedGoods.s
 import { subscribeToLockStatus } from '../../../services/settings.service';
 import ExportExcelButton from '../../../components/common/ExportExcelButton';
 
-type SearchColumn = 'all' | 'heatNo' | 'alloyType' | 'furnaceNo' | 'operatorName' | 'shift';
+type SearchColumn =
+  | 'all'
+  | 'productionId'
+  | 'heatNo'
+  | 'alloyType'
+  | 'furnaceNo'
+  | 'operatorName'
+  | 'shift';
 
 const fmtDate = (ts: Timestamp | undefined) => {
   if (!ts) return '—';
@@ -85,6 +93,7 @@ const ProductionLedgerPage = () => {
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const [colFilters, setColFilters] = useState({
+    productionId: '',
     heatNo: '',
     alloyType: '',
     furnaceNo: '',
@@ -158,6 +167,10 @@ const ProductionLedgerPage = () => {
     const q = searchQuery.trim().toLowerCase();
 
     return entries.filter((e) => {
+      const productionId = (
+        e.productionId ||
+        (e.serialNo ? `PRD-${String(e.serialNo).padStart(3, '0')}` : '')
+      ).toLowerCase();
       const heatNo = (e.heatNo || '').toLowerCase();
       const alloyType = (e.alloyType || '').toLowerCase();
       const furnaceNo = (e.furnaceNo || '').toLowerCase();
@@ -166,13 +179,15 @@ const ProductionLedgerPage = () => {
 
       // Global search
       if (q) {
-        if (searchColumn === 'heatNo' && !heatNo.includes(q)) return false;
+        if (searchColumn === 'productionId' && !productionId.includes(q)) return false;
+        else if (searchColumn === 'heatNo' && !heatNo.includes(q)) return false;
         else if (searchColumn === 'alloyType' && !alloyType.includes(q)) return false;
         else if (searchColumn === 'furnaceNo' && !furnaceNo.includes(q)) return false;
         else if (searchColumn === 'operatorName' && !operatorName.includes(q)) return false;
         else if (searchColumn === 'shift' && !shift.includes(q)) return false;
         else if (
           searchColumn === 'all' &&
+          !productionId.includes(q) &&
           !heatNo.includes(q) &&
           !alloyType.includes(q) &&
           !furnaceNo.includes(q) &&
@@ -184,6 +199,8 @@ const ProductionLedgerPage = () => {
       }
 
       // Inline column filters
+      if (colFilters.productionId && !productionId.includes(colFilters.productionId.toLowerCase()))
+        return false;
       if (colFilters.heatNo && !heatNo.includes(colFilters.heatNo.toLowerCase())) return false;
       if (colFilters.alloyType && !alloyType.includes(colFilters.alloyType.toLowerCase()))
         return false;
@@ -380,6 +397,7 @@ const ProductionLedgerPage = () => {
 
     worksheet.columns = [
       { header: 'SI No', key: 'serialNo', width: 10 },
+      { header: 'Production ID', key: 'productionId', width: 15 },
       { header: 'Heat No', key: 'heatNo', width: 15 },
       { header: 'Date', key: 'date', width: 15, style: { numFmt: 'dd mmm yyyy' } },
       { header: 'Alloy Type', key: 'alloyType', width: 15 },
@@ -408,6 +426,9 @@ const ProductionLedgerPage = () => {
     sorted.forEach((row, idx) => {
       const rowData: any = {
         serialNo: idx + 1,
+        productionId:
+          row.productionId ||
+          (row.serialNo ? `PRD-${String(row.serialNo).padStart(3, '0')}` : '—'),
         heatNo: row.heatNo,
         date: row.date
           ? row.date instanceof Timestamp
@@ -451,7 +472,7 @@ const ProductionLedgerPage = () => {
     totalRow.eachCell((cell, colNumber) => {
       cell.font = { bold: true };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFF00' } };
-      if (colNumber > 7) cell.alignment = { horizontal: 'right' };
+      if (colNumber > 8) cell.alignment = { horizontal: 'right' };
     });
 
     const buffer = await workbook.xlsx.writeBuffer();
@@ -470,24 +491,24 @@ const ProductionLedgerPage = () => {
     colKey,
     alignRight = false,
     tooltip,
+    stickyClass = '',
   }: {
     label: string;
     colKey: string;
     alignRight?: boolean;
     tooltip?: string;
+    stickyClass?: string;
   }) => {
     const isActive = sortKey === colKey;
     return (
       <th
         onClick={() => handleSort(colKey)}
-        className={`px-3.5 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-600 cursor-pointer hover:bg-slate-100 select-none whitespace-nowrap border-b border-slate-200 border-r border-slate-100 last:border-r-0 ${
-          alignRight ? 'text-right' : 'text-left'
-        }`}
+        className={`px-3.5 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-600 cursor-pointer hover:bg-slate-100 select-none whitespace-nowrap border-b border-slate-200 border-r border-slate-200 last:border-r-0 ${alignRight ? 'text-right' : 'text-left'
+          } ${stickyClass}`}
       >
         <div
-          className={`flex items-center gap-1.5 ${
-            alignRight ? 'justify-end' : 'justify-between'
-          }`}
+          className={`flex items-center gap-1.5 ${alignRight ? 'justify-end' : 'justify-between'
+            }`}
         >
           {tooltip ? (
             <Tooltip title={tooltip} arrow>
@@ -511,7 +532,8 @@ const ProductionLedgerPage = () => {
     );
   };
 
-  const totalCols = 7 + productionMaterials.length + 6;
+  const totalCols = 8 + productionMaterials.length + 6;
+  const nextProductionId = useMemo(() => generateNextProductionId(entries), [entries]);
 
   return (
     <div className="max-w-full">
@@ -532,7 +554,7 @@ const ProductionLedgerPage = () => {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search all fields (Heat No, Alloy Type, Furnace, Operator, Shift)..."
+              placeholder="Search all fields (Production ID, Heat No, Alloy Type, Furnace, Operator, Shift)..."
               className="w-full h-10 pl-10 pr-4 text-[13px] rounded-[10px] border border-slate-200 bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
             />
           </div>
@@ -543,6 +565,7 @@ const ProductionLedgerPage = () => {
             className="h-10 px-3 text-[13px] font-medium rounded-[10px] border border-slate-200 bg-white text-slate-700 focus:outline-none focus:border-slate-900"
           >
             <option value="all">All Columns</option>
+            <option value="productionId">Production ID</option>
             <option value="heatNo">Heat No</option>
             <option value="alloyType">Alloy Type</option>
             <option value="furnaceNo">Furnace No</option>
@@ -592,7 +615,8 @@ const ProductionLedgerPage = () => {
             <Button
               variant="contained"
               startIcon={<Plus size={15} />}
-              onClick={() => {
+              onClick={(e) => {
+                e.currentTarget.blur();
                 setEditEntry(null);
                 setDialogOpen(true);
               }}
@@ -665,21 +689,21 @@ const ProductionLedgerPage = () => {
               filterEmployee ||
               filterRole ||
               searchQuery) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setFilterStartDate('');
-                  setFilterEndDate('');
-                  setFilterAlloyType('');
-                  setFilterEmployee('');
-                  setFilterRole('');
-                  setSearchQuery('');
-                }}
-                className="text-xs font-semibold text-slate-500 hover:text-slate-900 underline cursor-pointer"
-              >
-                Reset filters
-              </button>
-            )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterStartDate('');
+                    setFilterEndDate('');
+                    setFilterAlloyType('');
+                    setFilterEmployee('');
+                    setFilterRole('');
+                    setSearchQuery('');
+                  }}
+                  className="text-xs font-semibold text-slate-500 hover:text-slate-900 underline cursor-pointer"
+                >
+                  Reset filters
+                </button>
+              )}
           </div>
         )}
       </div>
@@ -697,15 +721,15 @@ const ProductionLedgerPage = () => {
         style={
           tableMaximized
             ? {
-                position: 'fixed',
-                top: '3vh',
-                left: '3vw',
-                width: '94vw',
-                height: '94vh',
-                zIndex: 1300,
-                display: 'flex',
-                flexDirection: 'column',
-              }
+              position: 'fixed',
+              top: '3vh',
+              left: '3vw',
+              width: '94vw',
+              height: '94vh',
+              zIndex: 1300,
+              display: 'flex',
+              flexDirection: 'column',
+            }
             : undefined
         }
       >
@@ -743,9 +767,10 @@ const ProductionLedgerPage = () => {
           <table className="min-w-full border-collapse">
             <thead className="bg-slate-50/80">
               <tr>
-                <SortHeader label="SI No" colKey="serialNo" />
-                <SortHeader label="Heat No" colKey="heatNo" />
-                <SortHeader label="Date" colKey="date" />
+                <SortHeader label="SI No" colKey="serialNo" stickyClass="sticky left-0 z-30 bg-slate-50 w-[64px] min-w-[64px]" />
+                <SortHeader label="Production ID" colKey="productionId" stickyClass="sticky left-[64px] z-30 bg-slate-50 w-[126px] min-w-[126px]" />
+                <SortHeader label="Heat No" colKey="heatNo" stickyClass="sticky left-[190px] z-30 bg-slate-50 w-[120px] min-w-[120px]" />
+                <SortHeader label="Date" colKey="date" stickyClass="sticky left-[310px] z-30 bg-slate-50 w-[120px] min-w-[120px] shadow-[2px_0_5px_rgba(15,23,42,0.05)]" />
                 <SortHeader label="Alloy Type" colKey="alloyType" />
                 <SortHeader label="Furnace" colKey="furnaceNo" />
                 <SortHeader label="Operator" colKey="operatorName" />
@@ -791,8 +816,19 @@ const ProductionLedgerPage = () => {
 
               {showColumnFilters && (
                 <tr className="bg-white border-b border-slate-200">
-                  <th className="px-2.5 py-2 border-r border-slate-100" />
-                  <th className="px-2.5 py-2 border-r border-slate-100">
+                  <th className="px-2.5 py-2 border-r border-slate-200 sticky left-0 z-30 bg-white w-[64px] min-w-[64px]" />
+                  <th className="px-2.5 py-2 border-r border-slate-200 sticky left-[64px] z-30 bg-white w-[126px] min-w-[126px]">
+                    <input
+                      type="text"
+                      value={colFilters.productionId}
+                      onChange={(e) =>
+                        setColFilters((p) => ({ ...p, productionId: e.target.value }))
+                      }
+                      placeholder="Filter ID..."
+                      className="w-full min-w-[85px] h-8 px-2 text-xs font-normal rounded-lg border border-slate-200 bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
+                    />
+                  </th>
+                  <th className="px-2.5 py-2 border-r border-slate-200 sticky left-[190px] z-30 bg-white w-[120px] min-w-[120px]">
                     <input
                       type="text"
                       value={colFilters.heatNo}
@@ -801,8 +837,8 @@ const ProductionLedgerPage = () => {
                       className="w-full min-w-[90px] h-8 px-2 text-xs font-normal rounded-lg border border-slate-200 bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
                     />
                   </th>
-                  <th className="px-2.5 py-2 border-r border-slate-100" />
-                  <th className="px-2.5 py-2 border-r border-slate-100">
+                  <th className="px-2.5 py-2 border-r border-slate-200 sticky left-[310px] z-30 bg-white w-[120px] min-w-[120px] shadow-[2px_0_5px_rgba(15,23,42,0.05)]" />
+                  <th className="px-2.5 py-2 border-r border-slate-200">
                     <input
                       type="text"
                       value={colFilters.alloyType}
@@ -813,7 +849,7 @@ const ProductionLedgerPage = () => {
                       className="w-full min-w-[85px] h-8 px-2 text-xs font-normal rounded-lg border border-slate-200 bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
                     />
                   </th>
-                  <th className="px-2.5 py-2 border-r border-slate-100">
+                  <th className="px-2.5 py-2 border-r border-slate-200">
                     <input
                       type="text"
                       value={colFilters.furnaceNo}
@@ -824,7 +860,7 @@ const ProductionLedgerPage = () => {
                       className="w-full min-w-[85px] h-8 px-2 text-xs font-normal rounded-lg border border-slate-200 bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
                     />
                   </th>
-                  <th className="px-2.5 py-2 border-r border-slate-100">
+                  <th className="px-2.5 py-2 border-r border-slate-200">
                     <input
                       type="text"
                       value={colFilters.operatorName}
@@ -835,7 +871,7 @@ const ProductionLedgerPage = () => {
                       className="w-full min-w-[100px] h-8 px-2 text-xs font-normal rounded-lg border border-slate-200 bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
                     />
                   </th>
-                  <th className="px-2.5 py-2 border-r border-slate-100">
+                  <th className="px-2.5 py-2 border-r border-slate-200">
                     <input
                       type="text"
                       value={colFilters.shift}
@@ -845,13 +881,13 @@ const ProductionLedgerPage = () => {
                     />
                   </th>
                   {Array.from({ length: productionMaterials.length + 6 }).map((_, idx) => (
-                    <th key={idx} className="px-2.5 py-2 border-r border-slate-100 last:border-r-0" />
+                    <th key={idx} className="px-2.5 py-2 border-r border-slate-200 last:border-r-0" />
                   ))}
                 </tr>
               )}
             </thead>
 
-            <tbody className="divide-y divide-slate-100 bg-white">
+            <tbody className="divide-y divide-slate-200 bg-white">
               {isTableLoading ? (
                 Array.from({ length: 5 }).map((_, i) => (
                   <tr key={i}>
@@ -875,29 +911,36 @@ const ProductionLedgerPage = () => {
                     row.noOfPieces !== undefined ? row.noOfPieces : row.totalPieces;
                   const isApprovedLocked = isLocked && approvedHeats.has(row.heatNo);
 
+                  const prodId =
+                    row.productionId ||
+                    (row.serialNo ? `PRD-${String(row.serialNo).padStart(3, '0')}` : '—');
+
                   return (
-                    <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="px-3.5 py-3 whitespace-nowrap text-xs font-semibold text-slate-400">
+                    <tr key={row.id} className="group hover:bg-slate-50/70 transition-colors">
+                      <td className="px-3.5 py-3 whitespace-nowrap text-xs font-semibold text-slate-400 border-r border-slate-200 sticky left-0 z-20 bg-white group-hover:bg-slate-50 w-[64px] min-w-[64px]">
                         {(currentPage - 1) * pageSize + idx + 1}
                       </td>
-                      <td className="px-3.5 py-3 whitespace-nowrap font-mono text-[12.5px] font-bold text-[#0F3D5E]">
+                      <td className="px-3.5 py-3 whitespace-nowrap font-mono text-[12px] font-bold text-slate-800 border-r border-slate-200 sticky left-[64px] z-20 bg-white group-hover:bg-slate-50 w-[126px] min-w-[126px]">
+                        {prodId}
+                      </td>
+                      <td className="px-3.5 py-3 whitespace-nowrap font-mono text-[12.5px] font-bold text-[#0F3D5E] border-r border-slate-200 sticky left-[190px] z-20 bg-white group-hover:bg-slate-50 w-[120px] min-w-[120px]">
                         {row.heatNo}
                       </td>
-                      <td className="px-3.5 py-3 whitespace-nowrap text-xs text-slate-600">
+                      <td className="px-3.5 py-3 whitespace-nowrap text-xs text-slate-600 border-r border-slate-200 sticky left-[310px] z-20 bg-white group-hover:bg-slate-50 w-[120px] min-w-[120px] shadow-[2px_0_5px_rgba(15,23,42,0.05)]">
                         {fmtDate(row.date)}
                       </td>
-                      <td className="px-3.5 py-3 whitespace-nowrap">
+                      <td className="px-3.5 py-3 whitespace-nowrap border-r border-slate-200">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-slate-100 text-slate-800">
                           {row.alloyType}
                         </span>
                       </td>
-                      <td className="px-3.5 py-3 whitespace-nowrap text-xs font-medium text-slate-700">
+                      <td className="px-3.5 py-3 whitespace-nowrap text-xs font-medium text-slate-700 border-r border-slate-200">
                         {row.furnaceNo || '—'}
                       </td>
-                      <td className="px-3.5 py-3 whitespace-nowrap text-xs text-slate-700">
+                      <td className="px-3.5 py-3 whitespace-nowrap text-xs text-slate-700 border-r border-slate-200">
                         {row.operatorName || '—'}
                       </td>
-                      <td className="px-3.5 py-3 whitespace-nowrap text-[11.5px] text-slate-500">
+                      <td className="px-3.5 py-3 whitespace-nowrap text-[11.5px] text-slate-500 border-r border-slate-200">
                         {getShiftLabel(row) || '—'}
                       </td>
 
@@ -912,26 +955,26 @@ const ProductionLedgerPage = () => {
                         return (
                           <td
                             key={f.id}
-                            className="px-3.5 py-3 whitespace-nowrap text-right text-xs text-slate-700"
+                            className="px-3.5 py-3 whitespace-nowrap text-right text-xs text-slate-700 border-r border-slate-200"
                           >
                             {val > 0 ? val.toLocaleString() : <span className="text-slate-300">—</span>}
                           </td>
                         );
                       })}
 
-                      <td className="px-3.5 py-3 whitespace-nowrap text-right text-xs font-bold text-slate-900">
+                      <td className="px-3.5 py-3 whitespace-nowrap text-right text-xs font-bold text-slate-900 border-r border-slate-200">
                         {row.totalInput.toLocaleString()}
                       </td>
-                      <td className="px-3.5 py-3 whitespace-nowrap text-right text-xs font-bold text-emerald-700">
+                      <td className="px-3.5 py-3 whitespace-nowrap text-right text-xs font-bold text-emerald-700 border-r border-slate-200">
                         {row.goodIngots.toLocaleString()}
                       </td>
-                      <td className="px-3.5 py-3 whitespace-nowrap text-right text-xs font-bold text-rose-600">
+                      <td className="px-3.5 py-3 whitespace-nowrap text-right text-xs font-bold text-rose-600 border-r border-slate-200">
                         {(row.badIngotsKg ?? 0).toLocaleString()}
                       </td>
-                      <td className="px-3.5 py-3 whitespace-nowrap text-right text-xs font-semibold text-slate-700">
+                      <td className="px-3.5 py-3 whitespace-nowrap text-right text-xs font-semibold text-slate-700 border-r border-slate-200">
                         {piecesVal !== undefined ? piecesVal.toLocaleString() : '—'}
                       </td>
-                      <td className="px-3.5 py-3 whitespace-nowrap text-right">
+                      <td className="px-3.5 py-3 whitespace-nowrap text-right border-r border-slate-200">
                         <span
                           className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${effBadgeClass(
                             effVal,
@@ -952,7 +995,8 @@ const ProductionLedgerPage = () => {
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => {
+                              onClick={(e) => {
+                                e.currentTarget.blur();
                                 setEditEntry(row);
                                 setDialogOpen(true);
                               }}
@@ -979,35 +1023,36 @@ const ProductionLedgerPage = () => {
             {!isTableLoading && sorted.length > 0 && (
               <tfoot className="bg-slate-50 border-t border-slate-200">
                 <tr>
+                  <td colSpan={4} className="px-3.5 py-2.5 border-r border-slate-200 sticky left-0 z-20 bg-slate-50 shadow-[2px_0_5px_rgba(15,23,42,0.05)]" />
                   <td
-                    colSpan={7}
-                    className="px-3.5 py-2.5 text-right text-xs font-bold uppercase tracking-wider text-slate-600"
+                    colSpan={4}
+                    className="px-3.5 py-2.5 text-right text-xs font-bold uppercase tracking-wider text-slate-600 border-r border-slate-200"
                   >
                     Total
                   </td>
                   {productionMaterials.map((f) => (
                     <td
                       key={f.id}
-                      className="px-3.5 py-2.5 text-right text-xs font-bold text-slate-800"
+                      className="px-3.5 py-2.5 text-right text-xs font-bold text-slate-800 border-r border-slate-200"
                     >
                       {totals.materials[f.id] > 0
                         ? totals.materials[f.id].toLocaleString()
                         : '—'}
                     </td>
                   ))}
-                  <td className="px-3.5 py-2.5 text-right text-xs font-bold text-slate-900">
+                  <td className="px-3.5 py-2.5 text-right text-xs font-bold text-slate-900 border-r border-slate-200">
                     {totals.totalInput.toLocaleString()}
                   </td>
-                  <td className="px-3.5 py-2.5 text-right text-xs font-bold text-emerald-700">
+                  <td className="px-3.5 py-2.5 text-right text-xs font-bold text-emerald-700 border-r border-slate-200">
                     {totals.goodIngots.toLocaleString()}
                   </td>
-                  <td className="px-3.5 py-2.5 text-right text-xs font-bold text-rose-600">
+                  <td className="px-3.5 py-2.5 text-right text-xs font-bold text-rose-600 border-r border-slate-200">
                     {totals.badIngotsKg.toLocaleString()}
                   </td>
-                  <td className="px-3.5 py-2.5 text-right text-xs font-bold text-slate-800">
+                  <td className="px-3.5 py-2.5 text-right text-xs font-bold text-slate-800 border-r border-slate-200">
                     {totals.pieces.toLocaleString()}
                   </td>
-                  <td className="px-3.5 py-2.5 text-right text-xs font-bold text-slate-800">
+                  <td className="px-3.5 py-2.5 text-right text-xs font-bold text-slate-800 border-r border-slate-200">
                     {totals.averageEfficiency.toFixed(2)}%
                   </td>
                   <td />
@@ -1071,6 +1116,7 @@ const ProductionLedgerPage = () => {
         onClose={() => setDialogOpen(false)}
         onSave={handleSave}
         editEntry={editEntry}
+        nextProductionId={nextProductionId}
       />
 
       {/* ── Delete Confirm Dialog ── */}

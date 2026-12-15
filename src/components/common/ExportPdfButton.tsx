@@ -8,35 +8,29 @@ interface ExportPdfButtonProps extends ButtonProps {
 }
 
 const ExportPdfButton: React.FC<ExportPdfButtonProps> = ({ onClick, disabled, sx, children = "Export PDF", ...props }) => {
-    const theme = useTheme();
-    const isDark = theme.palette.mode === 'dark';
+    useTheme();
 
     return (
         <Button
-            variant="outlined"
-            startIcon={
-                <img src="https://static.vecteezy.com/system/resources/previews/023/234/824/non_2x/pdf-icon-red-and-white-color-for-free-png.png" alt="PDF Icon" width="28" height="28" style={{ objectFit: 'contain' }} />
-            }
+            variant="contained"
             onClick={onClick}
             disabled={disabled}
             sx={{
-                backgroundColor: '#ffffff',
-                color: '#000000',
-                borderColor: '#e53935',
+                backgroundColor: '#B91C1C',
+                color: '#FFFFFF',
+                borderRadius: '10px',
+                textTransform: 'none',
                 fontWeight: 600,
+                boxShadow: 'none',
+                px: 2.25,
                 '&:hover': {
-                    backgroundColor: '#ffebee',
-                    borderColor: '#e53935'
+                    backgroundColor: '#991B1B',
+                    boxShadow: 'none',
                 },
-                ...(isDark && {
-                    backgroundColor: '#1e293b',
-                    color: '#f8fafc',
-                    borderColor: '#ef5350',
-                    '&:hover': {
-                        backgroundColor: '#334155',
-                        borderColor: '#ef5350'
-                    }
-                }),
+                '&.Mui-disabled': {
+                    backgroundColor: '#FCA5A5',
+                    color: '#FFFFFF',
+                },
                 ...sx
             }}
             {...props}

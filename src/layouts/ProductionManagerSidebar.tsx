@@ -1,6 +1,4 @@
-import { useEffect, useState } from 'react';
-import { Factory, Warehouse, Truck, ShieldCheck, IndianRupee, BellRing } from 'lucide-react';
-import { subscribePendingNotificationCount } from '../features/qualityControl/services/qualityControl.service';
+import { Factory, Warehouse, Truck, ShieldCheck, IndianRupee } from 'lucide-react';
 import { SidebarShell, type SidebarSection } from './SidebarShell';
 
 interface SidebarProps {
@@ -19,15 +17,6 @@ const ProductionManagerSidebar = ({
   mobileOpen,
   handleDrawerToggle,
 }: SidebarProps) => {
-  const [awaitingQcCount, setAwaitingQcCount] = useState(0);
-
-  useEffect(() => {
-    const unsub = subscribePendingNotificationCount((count) => {
-      setAwaitingQcCount(count);
-    });
-    return () => unsub();
-  }, []);
-
   const sections: SidebarSection[] = [
     {
       items: [
@@ -38,7 +27,6 @@ const ProductionManagerSidebar = ({
     },
     {
       items: [
-        { text: 'Notifications', icon: <BellRing size={17} strokeWidth={1.6} />, path: '/production/qc-notifications', badgeCount: awaitingQcCount },
         { text: 'Quality Control', icon: <ShieldCheck size={17} strokeWidth={1.6} />, path: '/production/quality-control' },
         { text: 'Cost Ledger', icon: <IndianRupee size={17} strokeWidth={1.6} />, path: '/production/cost-ledger' },
       ],

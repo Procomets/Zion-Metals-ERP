@@ -143,9 +143,21 @@ export const PurchaseOrderHistory: React.FC<Props> = ({
           <TableContainer
             component={Paper}
             variant="outlined"
-            sx={{ borderRadius: 2, overflowX: 'auto' }}
+            sx={{ borderRadius: 2, overflowX: 'auto', borderColor: '#cbd5e1' }}
           >
-            <Table size="medium">
+            <Table
+              size="medium"
+              sx={{
+                borderCollapse: 'collapse',
+                '& th, & td': {
+                  borderRight: '1px solid #e2e8f0',
+                  borderBottom: '1px solid #e2e8f0',
+                },
+                '& th:last-child, & td:last-child': {
+                  borderRight: 'none',
+                },
+              }}
+            >
               <TableHead sx={{ bgcolor: '#f8fafc' }}>
                 <TableRow>
                   <TableCell sx={{ fontWeight: 700, fontSize: '0.8rem', color: '#475569' }}>

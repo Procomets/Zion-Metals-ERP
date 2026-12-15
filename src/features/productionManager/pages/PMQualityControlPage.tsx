@@ -5,9 +5,8 @@ import {
   Paper, Tooltip, IconButton, Dialog, DialogTitle, DialogContent, DialogActions,
   TextField, Chip, Alert, MenuItem, Select, FormControl, InputLabel, InputAdornment
 } from '@mui/material';
-import { CheckCircle, Eye, AlertCircle, RefreshCw, Search, Edit, Trash2, X, BellRing } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { fetchQualityControlEntries, approveQualityControl, deleteQualityControlEntry, subscribeAwaitingQCEntryCount } from '../../qualityControl/services/qualityControl.service';
+import { CheckCircle, Eye, AlertCircle, RefreshCw, Search, Edit, Trash2, X } from 'lucide-react';
+import { fetchQualityControlEntries, approveQualityControl, deleteQualityControlEntry } from '../../qualityControl/services/qualityControl.service';
 import type { QualityControlEntry } from '../../qualityControl/types/qualityControl.types';
 import EditQCDialog from '../../qualityControl/components/EditQCDialog';
 import { fetchFinishedGoods } from '../../finishedGoods/services/finishedGoods.service';
@@ -16,14 +15,8 @@ import { Timestamp } from 'firebase/firestore';
 import { subscribeToLockStatus } from '../../../services/settings.service';
 
 const PMQualityControlPage = () => {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const qcNotificationsPath = location.pathname.startsWith('/production')
-    ? '/production/qc-notifications'
-    : '/qc-notifications';
   const { profile } = useAuth();
   const [entries, setEntries] = useState<QualityControlEntry[]>([]);
-  const [pendingNotifCount, setPendingNotifCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   
@@ -68,12 +61,8 @@ const PMQualityControlPage = () => {
     const unsubscribe = subscribeToLockStatus((status) => {
       setIsLocked(status);
     });
-    const unsubNotifs = subscribeAwaitingQCEntryCount((count) => {
-      setPendingNotifCount(count);
-    });
     return () => {
       unsubscribe();
-      unsubNotifs();
     };
   }, []);
 
@@ -168,7 +157,7 @@ const PMQualityControlPage = () => {
   });
 
   return (
-    <Box className="space-y-6 text-slate-800 antialiased p-4 md:p-6">
+    <Box className="space-y-5 text-slate-800 antialiased max-w-full">
       {/* Header */}
       <Box className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -180,23 +169,6 @@ const PMQualityControlPage = () => {
           </p>
         </div>
         <Box className="flex items-center gap-2.5">
-          <Button
-            onClick={() => navigate(qcNotificationsPath)}
-            variant="outlined"
-            startIcon={<BellRing size={15} className="text-amber-600" />}
-            sx={{
-              borderRadius: '10px',
-              textTransform: 'none',
-              fontWeight: 600,
-              fontSize: '13px',
-              color: '#0F172A',
-              borderColor: '#E2E8F0',
-              backgroundColor: '#FFFFFF',
-              '&:hover': { backgroundColor: '#F8FAFC', borderColor: '#CBD5E1' },
-            }}
-          >
-            QC Notifications{pendingNotifCount > 0 ? ` (${pendingNotifCount})` : ''}
-          </Button>
           <Button
             onClick={loadData}
             disabled={loading}

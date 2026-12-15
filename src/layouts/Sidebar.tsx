@@ -16,11 +16,10 @@ import {
   Banknote,
   ShoppingBag,
   ReceiptText,
-  BellRing,
   Settings,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { subscribePendingNotificationCount } from '../features/qualityControl/services/qualityControl.service';
 import { SidebarShell, type SidebarNavItem, type SidebarSection } from './SidebarShell';
 
 interface SidebarProps {
@@ -44,42 +43,38 @@ const Sidebar = ({
   handleDrawerToggle,
 }: SidebarProps) => {
   const { canViewModule } = useAuth();
-  const [awaitingQcCount, setAwaitingQcCount] = useState(0);
-
-  useEffect(() => {
-    const unsub = subscribePendingNotificationCount((count) => {
-      setAwaitingQcCount(count);
-    });
-    return () => unsub();
-  }, []);
 
   const rawSections: KeyedNavItem[][] = [
     [
       { moduleKey: 'dashboard', text: 'Dashboard', icon: <LayoutDashboard size={17} strokeWidth={1.6} />, path: '/dashboard' },
+    ],
+    [
       { moduleKey: 'productionLedger', text: 'Production Ledger', icon: <Factory size={17} strokeWidth={1.6} />, path: '/production-ledger' },
-      { moduleKey: 'qcNotifications', text: 'Notifications', icon: <BellRing size={17} strokeWidth={1.6} />, path: '/qc-notifications', badgeCount: awaitingQcCount },
       { moduleKey: 'qualityControl', text: 'Quality Control', icon: <ShieldCheck size={17} strokeWidth={1.6} />, path: '/quality-control' },
-      { moduleKey: 'warehouse', text: 'Warehouse', icon: <Warehouse size={17} strokeWidth={1.6} />, path: '/warehouse' },
+      { moduleKey: 'costLedger', text: 'Cost Ledger', icon: <Calculator size={17} strokeWidth={1.6} />, path: '/cost-ledger' },
       { moduleKey: 'finishedGoods', text: 'Finished Goods', icon: <PackageCheck size={17} strokeWidth={1.6} />, path: '/finished-goods' },
       { moduleKey: 'dispatch', text: 'Dispatch Management', icon: <Truck size={17} strokeWidth={1.6} />, path: '/dispatch' },
     ],
     [
+      { moduleKey: 'warehouse', text: 'Warehouse', icon: <Warehouse size={17} strokeWidth={1.6} />, path: '/warehouse' },
+    ],
+    [
       { moduleKey: 'purchaseOrder', text: 'Purchase Order', icon: <ShoppingBag size={17} strokeWidth={1.6} />, path: '/purchase-order' },
       { moduleKey: 'proformaInvoice', text: 'Proforma Invoice', icon: <ReceiptText size={17} strokeWidth={1.6} />, path: '/proforma-invoice' },
-      { moduleKey: 'costLedger', text: 'Cost Ledger', icon: <Calculator size={17} strokeWidth={1.6} />, path: '/cost-ledger' },
       { moduleKey: 'expenseRegister', text: 'Expense Register', icon: <Wallet size={17} strokeWidth={1.6} />, path: '/expense-register' },
       { moduleKey: 'productionWages', text: 'Production Wages', icon: <Banknote size={17} strokeWidth={1.6} />, path: '/production-wages' },
     ],
     [
-      { moduleKey: 'employeeMaster', text: 'Employee Master', icon: <UserCheck size={17} strokeWidth={1.6} />, path: '/employee-master' },
       { moduleKey: 'attendance', text: 'Attendance', icon: <CalendarDays size={17} strokeWidth={1.6} />, path: '/attendance' },
       { moduleKey: 'salarySheet', text: 'Salary Sheet', icon: <Banknote size={17} strokeWidth={1.6} />, path: '/salary-sheet' },
     ],
     [
+      { moduleKey: 'employeeMaster', text: 'Employee Master', icon: <UserCheck size={17} strokeWidth={1.6} />, path: '/employee-master' },
       { moduleKey: 'vendorMaster', text: 'Vendor Master', icon: <Building2 size={17} strokeWidth={1.6} />, path: '/vendor-master' },
       { moduleKey: 'alloyMaster', text: 'Alloy Master', icon: <BoxIcon size={17} strokeWidth={1.6} />, path: '/alloy-master' },
-      { moduleKey: 'masterController', text: 'Master Controller', icon: <Settings size={17} strokeWidth={1.6} />, path: '/master-controller' },
+      { moduleKey: 'masterController', text: 'Material Master', icon: <SlidersHorizontal size={17} strokeWidth={1.6} />, path: '/master-controller' },
       { moduleKey: 'users', text: 'User Management', icon: <Users size={17} strokeWidth={1.6} />, path: '/users' },
+      { moduleKey: 'generalSettings', text: 'General Settings', icon: <Settings size={17} strokeWidth={1.6} />, path: '/general-settings' },
     ],
   ];
 

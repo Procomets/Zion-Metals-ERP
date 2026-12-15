@@ -140,8 +140,8 @@ const EmployeeMasterPage: React.FC = () => {
   });
 
   return (
-    <Box sx={{ p: 3 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+    <Box className="max-w-full">
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2.5 }}>
         <h1 className="text-[22px] font-bold text-slate-900 tracking-tight">
           Employee Master
         </h1>

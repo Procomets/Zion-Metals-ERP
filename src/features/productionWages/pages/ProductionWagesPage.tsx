@@ -181,8 +181,8 @@ const ProductionWagesPage: React.FC = () => {
   };
 
   return (
-    <Box sx={{ maxWidth: 1000, margin: '0 auto', p: { xs: 1, sm: 2 } }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
+    <Box sx={{ maxWidth: '100%' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2.5 }}>
         <Box>
           <h1 className="text-[22px] font-bold text-slate-900 tracking-tight">
             Production Wages

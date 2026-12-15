@@ -25,7 +25,6 @@ import AlloyMasterPage from '../features/alloyMaster/pages/AlloyMasterPage';
 import DispatchPage from '../features/dispatch/pages/DispatchPage';
 import ProductionManagerLayout from '../layouts/ProductionManagerLayout';
 import PMQualityControlPage from '../features/productionManager/pages/PMQualityControlPage';
-import PMQCNotificationsPage from '../features/productionManager/pages/PMQCNotificationsPage';
 import PMCostLedgerPage from '../features/productionManager/pages/PMCostLedgerPage';
 import MonthlyExpenseRegisterPage from '../features/expenseRegister/pages/MonthlyExpenseRegisterPage';
 import EmployeeMasterPage from '../features/employeeMaster/pages/EmployeeMasterPage';
@@ -34,6 +33,7 @@ import SalarySheetPage from '../features/salarySheet/pages/SalarySheetPage';
 import ProductionWagesPage from '../features/productionWages/pages/ProductionWagesPage';
 import PurchaseOrderPage from '../features/purchaseOrder/pages/PurchaseOrderPage';
 import ProformaInvoicePage from '../features/proformaInvoice/pages/ProformaInvoicePage';
+import GeneralSettingsPage from '../features/generalSettings/pages/GeneralSettingsPage';
 
 export const router = createBrowserRouter([
   {
@@ -75,10 +75,6 @@ export const router = createBrowserRouter([
             element: <ProductionLedgerPage />,
           },
           {
-            path: 'qc-notifications',
-            element: <PMQCNotificationsPage />,
-          },
-          {
             path: 'quality-control',
             element: <PMQualityControlPage />,
           },
@@ -93,6 +89,10 @@ export const router = createBrowserRouter([
           {
             path: 'users',
             element: <UserManagementPage />,
+          },
+          {
+            path: 'general-settings',
+            element: <GeneralSettingsPage />,
           },
           {
             path: 'master-controller',
@@ -243,10 +243,6 @@ export const router = createBrowserRouter([
           {
             path: 'production/dispatch',
             element: <DispatchPage />,
-          },
-          {
-            path: 'production/qc-notifications',
-            element: <PMQCNotificationsPage />,
           },
           {
             path: 'production/quality-control',

@@ -503,37 +503,27 @@ const AlloybBubble = ({ name }: { name: string; color?: string }) => {
   );
 };
 
-// ─── KPI Card (Unified Blue tone) ─────────────────────────────────────────────
+// ─── KPI Card (Minimal No-Icon Style) ─────────────────────────────────────────
 interface KpiCardProps {
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
   label: string;
   value: string;
   sub?: string;
   loading?: boolean;
 }
 
-const KpiCard = ({ icon, label, value, sub, loading }: KpiCardProps) => (
-  <Card sx={{ borderRadius: 3, boxShadow: '0 1px 6px rgba(0,0,0,0.06)', border: '1px solid #e2e8f0', height: '100%' }}>
-    <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
-        <Box sx={{ p: 1.5, borderRadius: '10px', background: '#f1f5f9', color: THEME_BLUE, display: 'flex', flexShrink: 0 }}>
-          {icon}
-        </Box>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.8, mb: 0.5 }}>
-            {label}
-          </Typography>
-          {loading
-            ? <Skeleton width={80} height={28} />
-            : <Typography sx={{ fontSize: '1.35rem', fontWeight: 800, color: '#1e293b', lineHeight: 1.2 }}>{value}</Typography>
-          }
-          {sub && !loading && (
-            <Typography sx={{ fontSize: '0.7rem', color: '#64748b', mt: 0.25, fontWeight: 500 }}>{sub}</Typography>
-          )}
-        </Box>
-      </Box>
-    </CardContent>
-  </Card>
+const KpiCard = ({ label, value, sub, loading }: KpiCardProps) => (
+  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] h-full">
+    <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{label}</p>
+    {loading ? (
+      <Skeleton width={80} height={32} className="mt-1" />
+    ) : (
+      <p className="text-2xl font-bold text-slate-900 mt-1 leading-tight">{value}</p>
+    )}
+    {sub && !loading && (
+      <p className="text-xs text-slate-400 mt-1">{sub}</p>
+    )}
+  </div>
 );
 
 // ─── Edit Dialog ──────────────────────────────────────────────────────────────
@@ -1414,7 +1404,7 @@ const FinishedGoodsPage = ({ readOnly = false }: FinishedGoodsPageProps) => {
   const bodyCell = 'px-3 py-2 border-b border-slate-50 text-xs text-slate-700 whitespace-nowrap';
 
   return (
-    <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: '100%' }}>
+    <Box sx={{ maxWidth: '100%' }}>
       <style>{`
         .fg-grid-table th,
         .fg-grid-table td {

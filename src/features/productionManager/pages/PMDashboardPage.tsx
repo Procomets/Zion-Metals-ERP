@@ -1,10 +1,9 @@
 import { useEffect, useState, useMemo } from "react";
-import { Box, Card, CardContent, Typography, Chip, CircularProgress } from "@mui/material";
+import { Box, Card, Typography, Chip, CircularProgress } from "@mui/material";
 import {
   BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, AreaChart, Area,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
 } from "recharts";
-import { ThumbsUp, ThumbsDown, Zap, Clock, CheckCircle2, XCircle, Weight, CalendarDays } from "lucide-react";
 import { subscribeToProductionLedger } from "../services/productionManager.service";
 import type { ProductionManagerEntry } from "../types/productionManager.types";
 
@@ -73,14 +72,14 @@ const PMDashboardPage = () => {
   }, [entries]);
 
   const KPI_CARDS = [
-    { label: "Today's Heats", value: fmtNum(kpi.todayHeats), icon: <CalendarDays size={22} />, color: "#0F172A", bg: "#f1f5f9" },
-    { label: "Total Good Ingots", value: fmtNum(Math.round(kpi.totalGood)) + " kg", icon: <ThumbsUp size={22} />, color: "#16a34a", bg: "#f0fdf4" },
-    { label: "Total Bad Ingots", value: fmtNum(Math.round(kpi.totalBad)) + " kg", icon: <ThumbsDown size={22} />, color: "#dc2626", bg: "#fff1f2" },
-    { label: "Avg Efficiency", value: fmtPct(kpi.avgEff), icon: <Zap size={22} />, color: "#d97706", bg: "#fffbeb" },
-    { label: "Pending Reviews", value: fmtNum(kpi.pending), icon: <Clock size={22} />, color: "#f97316", bg: "#fff7ed" },
-    { label: "Approved Today", value: fmtNum(kpi.approvedToday), icon: <CheckCircle2 size={22} />, color: "#059669", bg: "#ecfdf5" },
-    { label: "Rejected Today", value: fmtNum(kpi.rejectedToday), icon: <XCircle size={22} />, color: "#dc2626", bg: "#fff1f2" },
-    { label: "Total Prod. Weight", value: fmtNum(Math.round(kpi.totalWeight)) + " kg", icon: <Weight size={22} />, color: "#0F172A", bg: "#f1f5f9" },
+    { label: "Today's Heats", value: fmtNum(kpi.todayHeats), color: "#0F172A" },
+    { label: "Total Good Ingots", value: fmtNum(Math.round(kpi.totalGood)) + " kg", color: "#15803d" },
+    { label: "Total Bad Ingots", value: fmtNum(Math.round(kpi.totalBad)) + " kg", color: "#dc2626" },
+    { label: "Avg Efficiency", value: fmtPct(kpi.avgEff), color: "#d97706" },
+    { label: "Pending Reviews", value: fmtNum(kpi.pending), color: "#d97706" },
+    { label: "Approved Today", value: fmtNum(kpi.approvedToday), color: "#15803d" },
+    { label: "Rejected Today", value: fmtNum(kpi.rejectedToday), color: "#dc2626" },
+    { label: "Total Prod. Weight", value: fmtNum(Math.round(kpi.totalWeight)) + " kg", color: "#0F172A" },
   ];
 
   if (loading) return (
@@ -105,17 +104,10 @@ const PMDashboardPage = () => {
       {/* KPI Cards - 4 per row */}
       <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(220px,1fr))", gap: 2, mb: 3 }}>
         {KPI_CARDS.map(card => (
-          <Card key={card.label} elevation={0} sx={{ border: "1px solid #e2e8f0", borderRadius: 3, "&:hover": { boxShadow: "0 4px 20px rgba(0,0,0,0.08)", transform: "translateY(-2px)" }, transition: "all 0.2s" }}>
-            <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                <Box>
-                  <Typography sx={{ fontSize: "0.72rem", fontWeight: 600, color: "#64748b", textTransform: "uppercase", letterSpacing: 0.5, mb: 0.5 }}>{card.label}</Typography>
-                  <Typography sx={{ fontSize: "1.625rem", fontWeight: 600, color: card.color, lineHeight: 1.15 }}>{card.value}</Typography>
-                </Box>
-                <Box sx={{ p: 1, bgcolor: card.bg, borderRadius: 2, color: card.color }}>{card.icon}</Box>
-              </Box>
-            </CardContent>
-          </Card>
+          <div key={card.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{card.label}</p>
+            <p className="text-2xl font-bold mt-1 leading-tight" style={{ color: card.color }}>{card.value}</p>
+          </div>
         ))}
       </Box>
 

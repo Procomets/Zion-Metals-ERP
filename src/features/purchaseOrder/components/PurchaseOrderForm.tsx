@@ -513,9 +513,21 @@ export const PurchaseOrderForm: React.FC<Props> = ({
           <TableContainer
             component={Paper}
             variant="outlined"
-            sx={{ borderRadius: 2, overflow: 'hidden' }}
+            sx={{ borderRadius: 2, overflow: 'hidden', borderColor: '#cbd5e1' }}
           >
-            <Table size="small">
+            <Table
+              size="small"
+              sx={{
+                borderCollapse: 'collapse',
+                '& th, & td': {
+                  borderRight: '1px solid #e2e8f0',
+                  borderBottom: '1px solid #e2e8f0',
+                },
+                '& th:last-child, & td:last-child': {
+                  borderRight: 'none',
+                },
+              }}
+            >
               <TableHead sx={{ bgcolor: '#f1f5f9' }}>
                 <TableRow>
                   <TableCell

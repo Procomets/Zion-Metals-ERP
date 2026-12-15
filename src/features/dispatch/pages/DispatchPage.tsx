@@ -355,7 +355,7 @@ const DispatchDialog = ({ open, onClose, onSave, initial, finishedGoods, custome
         </Box>
       </DialogTitle>
 
-      <DialogContent sx={{ pt: 2.5, display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+      <DialogContent sx={{ pt: '20px !important', display: 'flex', flexDirection: 'column', gap: 2.5 }}>
         {/* Row 1: Date + Customer */}
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 2fr' }, gap: 2 }}>
           <TextField
@@ -462,7 +462,7 @@ const DispatchDialog = ({ open, onClose, onSave, initial, finishedGoods, custome
 
           {/* Item rows */}
           {form.dispatchItems.length === 0 ? (
-            <Box sx={{ textAlign: 'center', py: 2, bgcolor: '#f8fafc', borderRadius: 2, border: '1px dashed #cbd5e1' }}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', py: 2.5, bgcolor: '#f8fafc', borderRadius: 2, border: '1px dashed #cbd5e1' }}>
               <Package size={24} color="#94a3b8" />
               <Typography sx={{ fontSize: '0.8rem', color: '#94a3b8', mt: 0.5 }}>No heat numbers added yet</Typography>
             </Box>
@@ -629,19 +629,12 @@ const DeleteConfirmDialog = ({
 };
 
 // ─── KPI Card ─────────────────────────────────────────────────────────────────
-const KpiCard = ({ icon, label, value, sub, color }: { icon: React.ReactNode; label: string; value: string; sub?: string; color: string }) => (
-  <Card elevation={0} sx={{ border: '1px solid #e2e8f0', borderRadius: 2.5, flex: { xs: '1 1 100%', sm: '1 1 200px' }, minWidth: 0 }}>
-    <CardContent sx={{ p: '16px !important' }}>
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-        <Box>
-          <Typography sx={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, mb: 0.5 }}>{label}</Typography>
-          <Typography sx={{ fontSize: '1.4rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>{value}</Typography>
-          {sub && <Typography sx={{ fontSize: '0.7rem', color: '#94a3b8', mt: 0.25 }}>{sub}</Typography>}
-        </Box>
-        <Box sx={{ p: 1, borderRadius: 1.5, bgcolor: color + '18' }}>{icon}</Box>
-      </Box>
-    </CardContent>
-  </Card>
+const KpiCard = ({ label, value, sub }: { icon?: React.ReactNode; label: string; value: string; sub?: string; color?: string }) => (
+  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex-1 min-w-[200px]">
+    <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{label}</p>
+    <p className="text-2xl font-bold text-slate-900 mt-1 leading-tight">{value}</p>
+    {sub && <p className="text-xs text-slate-400 mt-1">{sub}</p>}
+  </div>
 );
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
@@ -936,7 +929,7 @@ export default function DispatchPage({ readOnly = false, noDelete = false }: { r
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <Box sx={{ p: { xs: 2, md: 3 }, bgcolor: '#f8fafc', minHeight: '100vh' }}>
+    <Box sx={{ maxWidth: '100%' }}>
       <style>{`
         .dispatch-grid-table th,
         .dispatch-grid-table td {
@@ -1101,7 +1094,7 @@ export default function DispatchPage({ readOnly = false, noDelete = false }: { r
             <CircularProgress size={28} sx={{ color: THEME }} />
           </Box>
         ) : paged.length === 0 ? (
-          <Box sx={{ textAlign: 'center', py: 8 }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', py: 8 }}>
             <Truck size={40} color="#cbd5e1" />
             <Typography sx={{ color: '#94a3b8', mt: 1.5, fontWeight: 600 }}>No dispatches found</Typography>
             <Button

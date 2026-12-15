@@ -11,6 +11,22 @@ import { MaterialProvider } from './context/MaterialContext';
 
 const queryClient = new QueryClient();
 
+// Prevent mouse-wheel scrolling from accidentally changing focused number input values
+document.addEventListener(
+  'wheel',
+  (e) => {
+    const target = e.target;
+    if (
+      target instanceof HTMLInputElement &&
+      target.type === 'number' &&
+      document.activeElement === target
+    ) {
+      target.blur();
+    }
+  },
+  { passive: true }
+);
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

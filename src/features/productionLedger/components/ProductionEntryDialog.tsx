@@ -11,10 +11,28 @@ import { X } from 'lucide-react';
 import { Timestamp } from 'firebase/firestore';
 import { useMaterials } from '../../../context/MaterialContext';
 import { fetchWarehouseStockMap } from '../../warehouse/services/warehouse.service';
+import { subscribeActiveAlloys } from '../../alloyMaster/services/alloyMaster.service';
+import type { AlloyMaster } from '../../alloyMaster/types/alloyMaster.types';
+import {
+  subscribeSupervisors,
+  subscribeFurnaces,
+  subscribeOperators,
+  ensureSupervisorExists,
+  ensureFurnaceExists,
+  ensureOperatorExists,
+} from '../../generalSettings/services/generalSettings.service';
+import type {
+  SupervisorMasterEntry,
+  FurnaceMasterEntry,
+  OperatorMasterEntry,
+} from '../../generalSettings/types/generalSettings.types';
 import {
   buildEmptyForm,
   calcTotalInput,
   calcEfficiency,
+  calcEfficiencyStatus,
+  format24To12Parts,
+  parseTimeTo24,
   type ProductionLedgerFormData,
   type ProductionLedgerEntry,
   type ProductionMaterialEntry,
@@ -25,23 +43,81 @@ interface Props {
   onClose: () => void;
   onSave: (form: ProductionLedgerFormData) => Promise<void>;
   editEntry?: ProductionLedgerEntry | null;
+  nextProductionId?: string;
 }
 
 const inputCls =
   'w-full h-10 px-3.5 rounded-[10px] border border-slate-200 bg-white text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 disabled:bg-slate-50 disabled:text-slate-500';
 const labelCls = 'text-[10.5px] font-bold uppercase tracking-wider text-slate-600';
 
-const ProductionEntryDialog = ({ open, onClose, onSave, editEntry }: Props) => {
+const ProductionEntryDialog = ({
+  open,
+  onClose,
+  onSave,
+  editEntry,
+  nextProductionId = 'PRD-001',
+}: Props) => {
   const { getByModule, loading: materialsLoading } = useMaterials();
   const activeMaterials = useMemo(() => getByModule('production'), [getByModule]);
 
   const [form, setForm] = useState<ProductionLedgerFormData>(() =>
-    buildEmptyForm(activeMaterials)
+    buildEmptyForm(activeMaterials, nextProductionId)
   );
+  const [alloys, setAlloys] = useState<AlloyMaster[]>([]);
+  const [alloysLoading, setAlloysLoading] = useState(false);
+  const [supervisors, setSupervisors] = useState<SupervisorMasterEntry[]>([]);
+  const [furnaces, setFurnaces] = useState<FurnaceMasterEntry[]>([]);
+  const [operators, setOperators] = useState<OperatorMasterEntry[]>([]);
+  const [addingTarget, setAddingTarget] = useState<'supervisor' | 'furnace' | 'operator' | null>(null);
+  const [quickAddValue, setQuickAddValue] = useState('');
+  const [quickAdding, setQuickAdding] = useState(false);
   const [stockMap, setStockMap] = useState<Record<string, number>>({});
   const [stockLoading, setStockLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    setAlloysLoading(true);
+    const unsubAlloys = subscribeActiveAlloys((list) => {
+      setAlloys(list);
+      setAlloysLoading(false);
+    });
+    const unsubSupervisors = subscribeSupervisors(setSupervisors);
+    const unsubFurnaces = subscribeFurnaces(setFurnaces);
+    const unsubOperators = subscribeOperators(setOperators);
+    return () => {
+      unsubAlloys();
+      unsubSupervisors();
+      unsubFurnaces();
+      unsubOperators();
+    };
+  }, [open]);
+
+  const handleQuickAddSave = async () => {
+    const val = quickAddValue.trim();
+    if (!val || !addingTarget) return;
+    setQuickAdding(true);
+    setError('');
+    try {
+      if (addingTarget === 'supervisor') {
+        const saved = await ensureSupervisorExists(val);
+        setField('supervisorName', saved);
+      } else if (addingTarget === 'furnace') {
+        const saved = await ensureFurnaceExists(val);
+        setField('furnaceNo', saved);
+      } else if (addingTarget === 'operator') {
+        const saved = await ensureOperatorExists(val);
+        setField('operatorName', saved);
+      }
+      setAddingTarget(null);
+      setQuickAddValue('');
+    } catch (err: any) {
+      setError(err?.message ?? 'Failed to add entry to General Settings.');
+    } finally {
+      setQuickAdding(false);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -89,6 +165,11 @@ const ProductionEntryDialog = ({ open, onClose, onSave, editEntry }: Props) => {
       });
 
       setForm({
+        productionId:
+          editEntry.productionId ||
+          (editEntry.serialNo
+            ? `PRD-${String(editEntry.serialNo).padStart(3, '0')}`
+            : nextProductionId),
         heatNo: editEntry.heatNo,
         date: dateStr,
         alloyType: editEntry.alloyType,
@@ -102,17 +183,19 @@ const ProductionEntryDialog = ({ open, onClose, onSave, editEntry }: Props) => {
         materials: mergedMaterials,
         furnaceNo: editEntry.furnaceNo ?? '',
         operatorName: editEntry.operatorName ?? '',
-        shiftStartTime: editEntry.shiftStartTime ?? '',
+        shiftStartTime: parseTimeTo24(editEntry.shiftStartTime, editEntry.shiftStartPeriod),
         shiftStartPeriod: editEntry.shiftStartPeriod ?? 'AM',
-        shiftEndTime: editEntry.shiftEndTime ?? '',
+        shiftEndTime: parseTimeTo24(editEntry.shiftEndTime, editEntry.shiftEndPeriod),
         shiftEndPeriod: editEntry.shiftEndPeriod ?? 'AM',
         expectedEfficiencyPercentage: editEntry.expectedEfficiencyPercentage ?? 90,
       });
     } else {
-      setForm(buildEmptyForm(activeMaterials));
+      setForm(buildEmptyForm(activeMaterials, nextProductionId));
     }
+    setAddingTarget(null);
+    setQuickAddValue('');
     setError('');
-  }, [editEntry, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [editEntry, open, nextProductionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setField = (
     key: keyof Omit<ProductionLedgerFormData, 'materials'>,
@@ -160,6 +243,21 @@ const ProductionEntryDialog = ({ open, onClose, onSave, editEntry }: Props) => {
 
   const totalInput = calcTotalInput(form.materials);
   const efficiency = calcEfficiency(Number(form.goodIngots), totalInput);
+  const expectedEff = Number(form.expectedEfficiencyPercentage) || 90;
+  const computedEfficiencyStatus = calcEfficiencyStatus(
+    efficiency,
+    totalInput,
+    Number(form.goodIngots),
+    expectedEff
+  );
+
+  useEffect(() => {
+    setForm((prev) =>
+      prev.efficiencyStatus === computedEfficiencyStatus
+        ? prev
+        : { ...prev, efficiencyStatus: computedEfficiencyStatus }
+    );
+  }, [computedEfficiencyStatus]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -180,9 +278,19 @@ const ProductionEntryDialog = ({ open, onClose, onSave, editEntry }: Props) => {
       return setError(`Insufficient warehouse stock for: ${list}`);
     }
 
+    const startParts = format24To12Parts(form.shiftStartTime);
+    const endParts = format24To12Parts(form.shiftEndTime);
+
     setSaving(true);
     try {
-      await onSave(form);
+      await onSave({
+        ...form,
+        shiftStartTime: startParts.time12,
+        shiftStartPeriod: startParts.period,
+        shiftEndTime: endParts.time12,
+        shiftEndPeriod: endParts.period,
+        efficiencyStatus: computedEfficiencyStatus,
+      });
       onClose();
     } catch (err: any) {
       setError(err?.message ?? 'Failed to save. Try again.');
@@ -197,6 +305,7 @@ const ProductionEntryDialog = ({ open, onClose, onSave, editEntry }: Props) => {
       onClose={() => !saving && onClose()}
       maxWidth="lg"
       fullWidth
+      disableRestoreFocus
       slotProps={{
         paper: {
           sx: {
@@ -253,12 +362,28 @@ const ProductionEntryDialog = ({ open, onClose, onSave, editEntry }: Props) => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <label className="flex flex-col gap-1.5">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className={labelCls}>Production ID</span>
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                      Auto
+                    </span>
+                  </span>
+                  <input
+                    type="text"
+                    readOnly
+                    value={form.productionId}
+                    className={`${inputCls} font-mono font-bold text-[#0F3D5E] bg-slate-50 cursor-default`}
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1.5">
                   <span className={labelCls}>
                     Heat No <span className="text-rose-500">*</span>
                   </span>
                   <input
                     type="text"
                     required
+                    autoFocus={!editEntry}
                     placeholder="e.g. H-408"
                     value={form.heatNo}
                     onChange={(e) => setField('heatNo', e.target.value)}
@@ -283,54 +408,248 @@ const ProductionEntryDialog = ({ open, onClose, onSave, editEntry }: Props) => {
                   <span className={labelCls}>
                     Alloy Type <span className="text-rose-500">*</span>
                   </span>
-                  <input
-                    type="text"
+                  <select
                     required
-                    placeholder="e.g. ADC12, LM6"
                     value={form.alloyType}
                     onChange={(e) => setField('alloyType', e.target.value)}
+                    disabled={alloysLoading}
                     className={inputCls}
-                  />
+                  >
+                    <option value="">
+                      {alloysLoading
+                        ? 'Loading alloys...'
+                        : alloys.length === 0
+                          ? 'No active alloys in Alloy Master'
+                          : 'Select Alloy Type'}
+                    </option>
+                    {alloys.map((a) => (
+                      <option key={a.id} value={a.alloyCode}>
+                        {a.alloyCode} — {a.alloyName}
+                      </option>
+                    ))}
+                    {form.alloyType &&
+                      !alloys.some(
+                        (a) => a.alloyCode.toUpperCase() === form.alloyType.toUpperCase()
+                      ) && <option value={form.alloyType}>{form.alloyType}</option>}
+                  </select>
                 </label>
 
-                <label className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-1.5">
                   <span className={labelCls}>Supervisor Name</span>
-                  <input
-                    type="text"
-                    placeholder="Optional"
-                    value={form.supervisorName}
-                    onChange={(e) => setField('supervisorName', e.target.value)}
-                    className={inputCls}
-                  />
-                </label>
+                  {addingTarget === 'supervisor' ? (
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        autoFocus
+                        placeholder="Enter supervisor name"
+                        value={quickAddValue}
+                        onChange={(e) => setQuickAddValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleQuickAddSave();
+                          } else if (e.key === 'Escape') {
+                            setAddingTarget(null);
+                            setQuickAddValue('');
+                          }
+                        }}
+                        className={inputCls}
+                      />
+                      <button
+                        type="button"
+                        disabled={quickAdding || !quickAddValue.trim()}
+                        onClick={() => void handleQuickAddSave()}
+                        className="h-10 px-3 rounded-[10px] bg-[#0B0F17] text-white text-xs font-semibold hover:bg-[#1E293B] disabled:opacity-50 shrink-0 cursor-pointer"
+                      >
+                        {quickAdding ? '...' : 'Add'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={quickAdding}
+                        onClick={() => {
+                          setAddingTarget(null);
+                          setQuickAddValue('');
+                        }}
+                        className="h-10 px-2.5 rounded-[10px] border border-slate-200 bg-white text-slate-500 hover:text-slate-900 shrink-0 cursor-pointer"
+                        title="Cancel"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  ) : (
+                    <select
+                      value={form.supervisorName}
+                      onChange={(e) => {
+                        if (e.target.value === '__ADD_NEW__') {
+                          setAddingTarget('supervisor');
+                          setQuickAddValue('');
+                        } else {
+                          setField('supervisorName', e.target.value);
+                        }
+                      }}
+                      className={inputCls}
+                    >
+                      <option value="">Optional — Select Supervisor</option>
+                      {supervisors.map((s) => (
+                        <option key={s.id} value={s.name}>
+                          {s.name}
+                        </option>
+                      ))}
+                      {form.supervisorName &&
+                        !supervisors.some(
+                          (s) => s.name.toLowerCase() === form.supervisorName.toLowerCase()
+                        ) && <option value={form.supervisorName}>{form.supervisorName}</option>}
+                      <option value="__ADD_NEW__">+ Add New Supervisor...</option>
+                    </select>
+                  )}
+                </div>
 
-                <label className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-1.5">
                   <span className={labelCls}>
                     Furnace No <span className="text-rose-500">*</span>
                   </span>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. F-01"
-                    value={form.furnaceNo}
-                    onChange={(e) => setField('furnaceNo', e.target.value)}
-                    className={inputCls}
-                  />
-                </label>
+                  {addingTarget === 'furnace' ? (
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        autoFocus
+                        placeholder="e.g. F-01"
+                        value={quickAddValue}
+                        onChange={(e) => setQuickAddValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleQuickAddSave();
+                          } else if (e.key === 'Escape') {
+                            setAddingTarget(null);
+                            setQuickAddValue('');
+                          }
+                        }}
+                        className={inputCls}
+                      />
+                      <button
+                        type="button"
+                        disabled={quickAdding || !quickAddValue.trim()}
+                        onClick={() => void handleQuickAddSave()}
+                        className="h-10 px-3 rounded-[10px] bg-[#0B0F17] text-white text-xs font-semibold hover:bg-[#1E293B] disabled:opacity-50 shrink-0 cursor-pointer"
+                      >
+                        {quickAdding ? '...' : 'Add'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={quickAdding}
+                        onClick={() => {
+                          setAddingTarget(null);
+                          setQuickAddValue('');
+                        }}
+                        className="h-10 px-2.5 rounded-[10px] border border-slate-200 bg-white text-slate-500 hover:text-slate-900 shrink-0 cursor-pointer"
+                        title="Cancel"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  ) : (
+                    <select
+                      required
+                      value={form.furnaceNo}
+                      onChange={(e) => {
+                        if (e.target.value === '__ADD_NEW__') {
+                          setAddingTarget('furnace');
+                          setQuickAddValue('');
+                        } else {
+                          setField('furnaceNo', e.target.value);
+                        }
+                      }}
+                      className={inputCls}
+                    >
+                      <option value="">Select Furnace No</option>
+                      {furnaces.map((f) => (
+                        <option key={f.id} value={f.furnaceNo}>
+                          {f.furnaceNo}
+                          {f.description ? ` — ${f.description}` : ''}
+                        </option>
+                      ))}
+                      {form.furnaceNo &&
+                        !furnaces.some(
+                          (f) => f.furnaceNo.toLowerCase() === form.furnaceNo.toLowerCase()
+                        ) && <option value={form.furnaceNo}>{form.furnaceNo}</option>}
+                      <option value="__ADD_NEW__">+ Add New Furnace No...</option>
+                    </select>
+                  )}
+                </div>
 
-                <label className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-1.5">
                   <span className={labelCls}>
                     Operator Name <span className="text-rose-500">*</span>
                   </span>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Operator name"
-                    value={form.operatorName}
-                    onChange={(e) => setField('operatorName', e.target.value)}
-                    className={inputCls}
-                  />
-                </label>
+                  {addingTarget === 'operator' ? (
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        autoFocus
+                        placeholder="Enter operator name"
+                        value={quickAddValue}
+                        onChange={(e) => setQuickAddValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleQuickAddSave();
+                          } else if (e.key === 'Escape') {
+                            setAddingTarget(null);
+                            setQuickAddValue('');
+                          }
+                        }}
+                        className={inputCls}
+                      />
+                      <button
+                        type="button"
+                        disabled={quickAdding || !quickAddValue.trim()}
+                        onClick={() => void handleQuickAddSave()}
+                        className="h-10 px-3 rounded-[10px] bg-[#0B0F17] text-white text-xs font-semibold hover:bg-[#1E293B] disabled:opacity-50 shrink-0 cursor-pointer"
+                      >
+                        {quickAdding ? '...' : 'Add'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={quickAdding}
+                        onClick={() => {
+                          setAddingTarget(null);
+                          setQuickAddValue('');
+                        }}
+                        className="h-10 px-2.5 rounded-[10px] border border-slate-200 bg-white text-slate-500 hover:text-slate-900 shrink-0 cursor-pointer"
+                        title="Cancel"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  ) : (
+                    <select
+                      required
+                      value={form.operatorName}
+                      onChange={(e) => {
+                        if (e.target.value === '__ADD_NEW__') {
+                          setAddingTarget('operator');
+                          setQuickAddValue('');
+                        } else {
+                          setField('operatorName', e.target.value);
+                        }
+                      }}
+                      className={inputCls}
+                    >
+                      <option value="">Select Operator Name</option>
+                      {operators.map((o) => (
+                        <option key={o.id} value={o.name}>
+                          {o.name}
+                        </option>
+                      ))}
+                      {form.operatorName &&
+                        !operators.some(
+                          (o) => o.name.toLowerCase() === form.operatorName.toLowerCase()
+                        ) && <option value={form.operatorName}>{form.operatorName}</option>}
+                      <option value="__ADD_NEW__">+ Add New Operator...</option>
+                    </select>
+                  )}
+                </div>
 
                 <label className="flex flex-col gap-1.5">
                   <span className={labelCls}>
@@ -349,59 +668,34 @@ const ProductionEntryDialog = ({ open, onClose, onSave, editEntry }: Props) => {
                   />
                 </label>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="flex flex-col gap-1.5">
+                <label className="flex flex-col gap-1.5">
+                  <span className="flex items-center justify-between gap-2">
                     <span className={labelCls}>
                       Start Time <span className="text-rose-500">*</span>
                     </span>
-                    <input
-                      type="text"
-                      required
-                      placeholder="09:00"
-                      value={form.shiftStartTime}
-                      onChange={(e) => setField('shiftStartTime', e.target.value)}
-                      className={inputCls}
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1.5">
-                    <span className={labelCls}>Period</span>
-                    <select
-                      value={form.shiftStartPeriod}
-                      onChange={(e) => setField('shiftStartPeriod', e.target.value as 'AM' | 'PM')}
-                      className={inputCls}
-                    >
-                      <option value="AM">AM</option>
-                      <option value="PM">PM</option>
-                    </select>
-                  </label>
-                </div>
+                    <span className="text-[10px] font-medium text-slate-400">Auto</span>
+                  </span>
+                  <input
+                    type="time"
+                    required
+                    value={form.shiftStartTime}
+                    onChange={(e) => setField('shiftStartTime', e.target.value)}
+                    className={inputCls}
+                  />
+                </label>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="flex flex-col gap-1.5">
-                    <span className={labelCls}>
-                      End Time <span className="text-rose-500">*</span>
-                    </span>
-                    <input
-                      type="text"
-                      required
-                      placeholder="17:00"
-                      value={form.shiftEndTime}
-                      onChange={(e) => setField('shiftEndTime', e.target.value)}
-                      className={inputCls}
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1.5">
-                    <span className={labelCls}>Period</span>
-                    <select
-                      value={form.shiftEndPeriod}
-                      onChange={(e) => setField('shiftEndPeriod', e.target.value as 'AM' | 'PM')}
-                      className={inputCls}
-                    >
-                      <option value="AM">AM</option>
-                      <option value="PM">PM</option>
-                    </select>
-                  </label>
-                </div>
+                <label className="flex flex-col gap-1.5">
+                  <span className={labelCls}>
+                    End Time <span className="text-rose-500">*</span>
+                  </span>
+                  <input
+                    type="time"
+                    required
+                    value={form.shiftEndTime}
+                    onChange={(e) => setField('shiftEndTime', e.target.value)}
+                    className={inputCls}
+                  />
+                </label>
               </div>
             </section>
 
@@ -436,13 +730,12 @@ const ProductionEntryDialog = ({ open, onClose, onSave, editEntry }: Props) => {
                         <div className="flex items-center justify-between">
                           <span className={labelCls}>{mat.materialCode}</span>
                           <span
-                            className={`text-[10.5px] font-semibold ${
-                              exceeds
-                                ? 'text-rose-600'
-                                : avail <= 0
-                                  ? 'text-amber-600'
-                                  : 'text-slate-400'
-                            }`}
+                            className={`text-[10.5px] font-semibold ${exceeds
+                              ? 'text-rose-600'
+                              : avail <= 0
+                                ? 'text-amber-600'
+                                : 'text-slate-400'
+                              }`}
                           >
                             {stockLoading ? '...' : `Avail: ${avail.toLocaleString()} Kg`}
                           </span>
@@ -455,9 +748,8 @@ const ProductionEntryDialog = ({ open, onClose, onSave, editEntry }: Props) => {
                             placeholder="0"
                             value={mat.weightKg === 0 ? '' : mat.weightKg}
                             onChange={(e) => setMaterialWeight(mat.materialId, e.target.value)}
-                            className={`${inputCls} pr-9 text-right ${
-                              exceeds ? 'border-rose-400 focus:border-rose-600' : ''
-                            }`}
+                            className={`${inputCls} pr-9 text-right ${exceeds ? 'border-rose-400 focus:border-rose-600' : ''
+                              }`}
                           />
                           <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 pointer-events-none">
                             Kg
@@ -533,19 +825,25 @@ const ProductionEntryDialog = ({ open, onClose, onSave, editEntry }: Props) => {
                   />
                 </label>
 
-                <label className="flex flex-col gap-1.5">
-                  <span className={labelCls}>Efficiency Status</span>
-                  <select
-                    value={form.efficiencyStatus}
-                    onChange={(e) => setField('efficiencyStatus', e.target.value)}
-                    className={inputCls}
+                <div className="flex flex-col gap-1.5">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className={labelCls}>Efficiency Status</span>
+                    <span className="text-[10px] font-medium text-slate-400">Auto</span>
+                  </span>
+                  <div
+                    className={`h-10 px-3 rounded-[10px] border flex items-center justify-between text-[13px] font-bold ${computedEfficiencyStatus === 'Good'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                      : computedEfficiencyStatus === 'Normal'
+                        ? 'border-amber-200 bg-amber-50 text-amber-700'
+                        : computedEfficiencyStatus === 'Poor'
+                          ? 'border-rose-200 bg-rose-50 text-rose-700'
+                          : 'border-slate-200 bg-slate-50 text-slate-400'
+                      }`}
                   >
-                    <option value="">None</option>
-                    <option value="Good">Good</option>
-                    <option value="Normal">Normal</option>
-                    <option value="Poor">Poor</option>
-                  </select>
-                </label>
+                    <span>{computedEfficiencyStatus || 'Pending'}</span>
+                    <span className="text-[10px] font-medium opacity-75">≥{expectedEff}% Good</span>
+                  </div>
+                </div>
 
                 <div className="flex flex-col gap-1.5">
                   <span className={labelCls}>Total Input</span>
@@ -557,13 +855,12 @@ const ProductionEntryDialog = ({ open, onClose, onSave, editEntry }: Props) => {
                 <div className="flex flex-col gap-1.5">
                   <span className={labelCls}>Actual Efficiency</span>
                   <div
-                    className={`h-10 px-3 rounded-[10px] border flex items-center justify-end text-[13px] font-bold ${
-                      efficiency >= 90
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                        : efficiency >= 75
-                          ? 'border-amber-200 bg-amber-50 text-amber-700'
-                          : 'border-slate-200 bg-slate-50 text-slate-700'
-                    }`}
+                    className={`h-10 px-3 rounded-[10px] border flex items-center justify-end text-[13px] font-bold ${efficiency >= 90
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                      : efficiency >= 75
+                        ? 'border-amber-200 bg-amber-50 text-amber-700'
+                        : 'border-slate-200 bg-slate-50 text-slate-700'
+                      }`}
                   >
                     {efficiency}%
                   </div>
