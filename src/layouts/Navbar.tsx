@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   AppBar,
   Toolbar,
@@ -6,19 +6,19 @@ import {
   Typography,
   Box,
   Avatar,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   Button,
-  TextField,
   Tooltip,
+  Snackbar,
   Alert,
 } from '@mui/material';
 import { useLocation } from 'react-router-dom';
-import { Menu as MenuIcon, Lock, Unlock } from 'lucide-react';
+import { Menu as MenuIcon, Lock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { subscribeToLockStatus, verifyLockPassword, toggleLockStatus } from '../services/settings.service';
+import {
+  subscribeAccessLockSettings,
+  type AccessLockSettings,
+} from '../services/settings.service';
+import { AccessLockModal } from '../components/AccessLockModal';
 
 interface NavbarProps {
   handleDrawerToggle: () => void;
@@ -30,6 +30,7 @@ const ROUTE_TITLES: Array<{ match: string; title: string }> = [
   { match: '/production-ledger', title: 'Production Ledger' },
   { match: '/quality-control', title: 'Quality Control' },
   { match: '/warehouse', title: 'Warehouse' },
+  { match: '/inward-receipts', title: 'Inward Receipts' },
   { match: '/finished-goods', title: 'Finished Goods' },
   { match: '/dispatch', title: 'Dispatch Management' },
   { match: '/purchase-order', title: 'Purchase Order' },
@@ -57,11 +58,9 @@ const Navbar = ({ handleDrawerToggle, drawerWidth }: NavbarProps) => {
   const { profile } = useAuth();
   const location = useLocation();
 
-  const [locked, setLocked] = useState(true);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [processing, setProcessing] = useState(false);
+  const [lockSettings, setLockSettings] = useState<AccessLockSettings>({ locks: {} });
+  const [lockModalOpen, setLockModalOpen] = useState(false);
+  const [toastMsg, setToastMsg] = useState('');
 
   const name = profile?.name || 'Admin User';
   const role = profile?.role || 'Plant Manager';
@@ -70,37 +69,18 @@ const Navbar = ({ handleDrawerToggle, drawerWidth }: NavbarProps) => {
   const pageTitle = getPageTitle(location.pathname);
 
   useEffect(() => {
-    const unsubscribe = subscribeToLockStatus((status) => {
-      setLocked(status);
+    const unsubscribe = subscribeAccessLockSettings((settings) => {
+      setLockSettings(settings);
     });
     return () => unsubscribe();
   }, []);
 
-  const handleLockClick = () => {
-    setPassword('');
-    setError('');
-    setDialogOpen(true);
-  };
-
-  const handlePasswordSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setProcessing(true);
-    setError('');
-    try {
-      const isCorrect = await verifyLockPassword(password);
-      if (isCorrect) {
-        await toggleLockStatus(locked);
-        setDialogOpen(false);
-      } else {
-        setError('Incorrect password. Please try again.');
-      }
-    } catch (err) {
-      console.error(err);
-      setError('Failed to update lock status.');
-    } finally {
-      setProcessing(false);
-    }
-  };
+  const totalLocksActive = useMemo(() => {
+    return Object.values(lockSettings.locks || {}).reduce(
+      (acc, st) => acc + (st.lockEdit ? 1 : 0) + (st.lockDelete ? 1 : 0),
+      0
+    );
+  }, [lockSettings]);
 
   return (
     <>
@@ -144,34 +124,28 @@ const Navbar = ({ handleDrawerToggle, drawerWidth }: NavbarProps) => {
 
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             {isAdmin && (
-              <Tooltip
-                title={
-                  locked
-                    ? 'Approved entries are locked. Click to unlock.'
-                    : 'Approved entries are unlocked. Click to lock.'
-                }
-              >
+              <Tooltip title="Configure Per-Module Edit & Delete Lock Controls">
                 <Button
                   variant="outlined"
                   size="small"
-                  onClick={handleLockClick}
-                  startIcon={locked ? <Lock size={14} /> : <Unlock size={14} />}
+                  onClick={() => setLockModalOpen(true)}
+                  startIcon={<Lock size={14} />}
                   sx={{
                     height: 36,
                     px: 1.75,
                     borderRadius: '10px',
-                    borderColor: locked ? '#E2E8F0' : '#BBF7D0',
-                    bgcolor: locked ? '#FFFFFF' : '#F0FDF4',
-                    color: locked ? '#0F172A' : '#15803D',
+                    borderColor: totalLocksActive > 0 ? '#FDE68A' : '#E2E8F0',
+                    bgcolor: totalLocksActive > 0 ? '#FFFBEB' : '#FFFFFF',
+                    color: totalLocksActive > 0 ? '#B45309' : '#0F172A',
                     fontSize: '0.8rem',
                     fontWeight: 600,
                     '&:hover': {
-                      borderColor: locked ? '#CBD5E1' : '#86EFAC',
-                      bgcolor: locked ? '#F8FAFC' : '#DCFCE7',
+                      borderColor: totalLocksActive > 0 ? '#FCD34D' : '#CBD5E1',
+                      bgcolor: totalLocksActive > 0 ? '#FEF3C7' : '#F8FAFC',
                     },
                   }}
                 >
-                  {locked ? 'Access Lock' : 'Unlocked'}
+                  {totalLocksActive > 0 ? `Access Lock (${totalLocksActive})` : 'Access Lock'}
                 </Button>
               </Tooltip>
             )}
@@ -202,43 +176,28 @@ const Navbar = ({ handleDrawerToggle, drawerWidth }: NavbarProps) => {
         </Toolbar>
       </AppBar>
 
-      {/* Lock/Unlock Password Dialog */}
-      <Dialog open={dialogOpen} onClose={() => !processing && setDialogOpen(false)} maxWidth="xs" fullWidth>
-        <form onSubmit={handlePasswordSubmit}>
-          <DialogTitle sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
-            {locked ? <Unlock style={{ color: '#16A34A' }} size={18} /> : <Lock style={{ color: '#DC2626' }} size={18} />}
-            {locked ? 'Unlock Approved Entries' : 'Lock Approved Entries'}
-          </DialogTitle>
-          <DialogContent>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              Please enter the master lock password to {locked ? 'unlock' : 'lock'} all admin-approved data entries.
-            </Typography>
-            {error && (
-              <Alert severity="error" sx={{ mb: 2 }}>
-                {error}
-              </Alert>
-            )}
-            <TextField
-              autoFocus
-              label="Password"
-              type="password"
-              fullWidth
-              size="small"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={processing}
-            />
-          </DialogContent>
-          <DialogActions sx={{ px: 3, pb: 2 }}>
-            <Button onClick={() => setDialogOpen(false)} disabled={processing} color="inherit">
-              Cancel
-            </Button>
-            <Button type="submit" variant="contained" disabled={processing || !password}>
-              {processing ? 'Verifying...' : locked ? 'Unlock' : 'Lock'}
-            </Button>
-          </DialogActions>
-        </form>
-      </Dialog>
+      <AccessLockModal
+        open={lockModalOpen}
+        onClose={() => setLockModalOpen(false)}
+        settings={lockSettings}
+        onSuccessToast={(msg) => setToastMsg(msg)}
+      />
+
+      <Snackbar
+        open={Boolean(toastMsg)}
+        autoHideDuration={4000}
+        onClose={() => setToastMsg('')}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+      >
+        <Alert
+          onClose={() => setToastMsg('')}
+          severity="success"
+          variant="filled"
+          sx={{ width: '100%', bgcolor: '#16A34A', color: '#FFFFFF', fontWeight: 600 }}
+        >
+          {toastMsg}
+        </Alert>
+      </Snackbar>
     </>
   );
 };

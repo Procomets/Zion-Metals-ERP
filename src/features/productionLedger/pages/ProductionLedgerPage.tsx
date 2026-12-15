@@ -11,6 +11,8 @@ import {
   Skeleton,
   Box,
   Typography,
+  Snackbar,
+  Alert,
 } from '@mui/material';
 import {
   Search,
@@ -41,6 +43,7 @@ import {
   type ProductionLedgerFormData,
 } from '../types/productionLedger.types';
 import { useMaterials } from '../../../context/MaterialContext';
+import { useAuth } from '../../../context/AuthContext';
 import ProductionEntryDialog from '../components/ProductionEntryDialog';
 import { fetchFinishedGoods } from '../../finishedGoods/services/finishedGoods.service';
 import { subscribeToLockStatus } from '../../../services/settings.service';
@@ -74,6 +77,9 @@ const effBadgeClass = (eff: number, efficiencyStatus?: string) => {
 
 const ProductionLedgerPage = () => {
   const { getByModule, loading: materialsLoading } = useMaterials();
+  const { canEditModule, canDeleteModule } = useAuth();
+  const canEdit = canEditModule('productionLedger');
+  const canDelete = canDeleteModule('productionLedger');
   const productionMaterials = getByModule('production');
 
   const [entries, setEntries] = useState<ProductionLedgerEntry[]>([]);
@@ -112,6 +118,11 @@ const ProductionLedgerPage = () => {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [snackbar, setSnackbar] = useState<{
+    open: boolean;
+    message: string;
+    severity: 'success' | 'error';
+  }>({ open: false, message: '', severity: 'success' });
 
   const isTableLoading = loading || materialsLoading;
 
@@ -325,15 +336,29 @@ const ProductionLedgerPage = () => {
 
   const handleSave = async (form: ProductionLedgerFormData) => {
     if (isLocked && approvedHeats.has(form.heatNo.trim())) {
-      alert(`Heat ${form.heatNo} is already approved to Finished Goods and cannot be modified.`);
+      setSnackbar({
+        open: true,
+        message: `Heat ${form.heatNo} is already approved to Finished Goods and cannot be modified.`,
+        severity: 'error',
+      });
       return;
     }
     if (editEntry) {
       await updateProductionEntry(editEntry.id, form);
+      setSnackbar({
+        open: true,
+        message: `Production Entry (${form.productionId || editEntry.heatNo}) updated successfully.`,
+        severity: 'success',
+      });
     } else {
       const nextSerial =
         entries.length > 0 ? Math.max(...entries.map((e) => e.serialNo)) + 1 : 1;
       await addProductionEntry(form, nextSerial);
+      setSnackbar({
+        open: true,
+        message: `Production Entry (${form.productionId || form.heatNo}) submitted successfully.`,
+        severity: 'success',
+      });
     }
     await load();
   };
@@ -612,18 +637,20 @@ const ProductionLedgerPage = () => {
               sx={{ height: 40, px: 2, fontSize: '0.8rem' }}
             />
 
-            <Button
-              variant="contained"
-              startIcon={<Plus size={15} />}
-              onClick={(e) => {
-                e.currentTarget.blur();
-                setEditEntry(null);
-                setDialogOpen(true);
-              }}
-              sx={{ height: 40, px: 2.25, fontSize: '0.8rem' }}
-            >
-              Add Entry
-            </Button>
+            {canEdit && (
+              <Button
+                variant="contained"
+                startIcon={<Plus size={15} />}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  setEditEntry(null);
+                  setDialogOpen(true);
+                }}
+                sx={{ height: 40, px: 2.25, fontSize: '0.8rem' }}
+              >
+                Add Entry
+              </Button>
+            )}
           </div>
         </div>
 
@@ -993,24 +1020,31 @@ const ProductionLedgerPage = () => {
                           </span>
                         ) : (
                           <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.currentTarget.blur();
-                                setEditEntry(row);
-                                setDialogOpen(true);
-                              }}
-                              className="px-2.5 py-1 rounded-lg text-[11.5px] font-semibold bg-amber-50 text-amber-600 hover:bg-amber-100 transition-colors cursor-pointer"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteTarget(row)}
-                              className="px-2.5 py-1 rounded-lg text-[11.5px] font-semibold bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer"
-                            >
-                              Delete
-                            </button>
+                            {canEdit && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.currentTarget.blur();
+                                  setEditEntry(row);
+                                  setDialogOpen(true);
+                                }}
+                                className="px-2.5 py-1 rounded-lg text-[11.5px] font-semibold bg-amber-50 text-amber-600 hover:bg-amber-100 transition-colors cursor-pointer"
+                              >
+                                Edit
+                              </button>
+                            )}
+                            {canDelete && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget(row)}
+                                className="px-2.5 py-1 rounded-lg text-[11.5px] font-semibold bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer"
+                              >
+                                Delete
+                              </button>
+                            )}
+                            {!canEdit && !canDelete && (
+                              <span className="text-[11px] text-slate-400">Locked</span>
+                            )}
                           </div>
                         )}
                       </td>
@@ -1153,6 +1187,28 @@ const ProductionLedgerPage = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={4000}
+        onClose={() => setSnackbar((p) => ({ ...p, open: false }))}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+      >
+        <Alert
+          onClose={() => setSnackbar((p) => ({ ...p, open: false }))}
+          severity={snackbar.severity}
+          variant="filled"
+          sx={{
+            width: '100%',
+            fontWeight: 600,
+            ...(snackbar.severity === 'success'
+              ? { bgcolor: '#16A34A', color: '#FFFFFF' }
+              : { bgcolor: '#DC2626', color: '#FFFFFF' }),
+          }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
     </div>
   );
 };

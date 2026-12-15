@@ -37,8 +37,9 @@ interface Props {
 }
 
 export const ProformaInvoicePage: React.FC<Props> = ({ accountsMode = false }) => {
-  const { user, profile } = useAuth();
-  const [activeTab, setActiveTab] = useState<number>(0);
+  const { user, profile, canEditModule, canDeleteModule } = useAuth();
+  const canEdit = canEditModule('proformaInvoice');
+  const [activeTab, setActiveTab] = useState<number>(() => (canEditModule('proformaInvoice') ? 0 : 1));
   const [invoices, setInvoices] = useState<ProformaInvoice[]>([]);
   const [loadingInvoices, setLoadingInvoices] = useState<boolean>(true);
   const [editingInvoice, setEditingInvoice] = useState<ProformaInvoice | null>(null);
@@ -59,7 +60,7 @@ export const ProformaInvoicePage: React.FC<Props> = ({ accountsMode = false }) =
   // Role permissions: accounts team cannot delete
   const userRole = (profile?.role || '').toLowerCase();
   const isAccounts = accountsMode || userRole.includes('accounts');
-  const canDelete = !isAccounts;
+  const canDelete = !isAccounts && canDeleteModule('proformaInvoice');
 
   // Real-time Firestore subscription
   useEffect(() => {
@@ -267,11 +268,13 @@ export const ProformaInvoicePage: React.FC<Props> = ({ accountsMode = false }) =
             },
           }}
         >
-          <Tab
-            icon={<FilePlus size={18} />}
-            iconPosition="start"
-            label={editingInvoice ? `Edit Invoice (${editingInvoice.invoiceNo})` : 'New Proforma Invoice'}
-          />
+          {canEdit && (
+            <Tab
+              icon={<FilePlus size={18} />}
+              iconPosition="start"
+              label={editingInvoice ? `Edit Invoice (${editingInvoice.invoiceNo})` : 'New Proforma Invoice'}
+            />
+          )}
           <Tab
             icon={<History size={18} />}
             iconPosition="start"
@@ -281,7 +284,7 @@ export const ProformaInvoicePage: React.FC<Props> = ({ accountsMode = false }) =
       </Box>
 
       {/* Tab Panels */}
-      {activeTab === 0 && (
+      {canEdit && activeTab === 0 && (
         <ProformaInvoiceForm
           initialData={editingInvoice}
           nextInvoiceNoSuggestion={nextInvoiceSuggestion}
@@ -292,10 +295,11 @@ export const ProformaInvoicePage: React.FC<Props> = ({ accountsMode = false }) =
         />
       )}
 
-      {activeTab === 1 && (
+      {(activeTab === 1 || !canEdit) && (
         <ProformaInvoiceHistory
           invoices={invoices}
           loading={loadingInvoices}
+          canEdit={canEdit}
           canDelete={canDelete}
           onEdit={handleEdit}
           onDelete={handleDelete}

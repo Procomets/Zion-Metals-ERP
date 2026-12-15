@@ -12,6 +12,7 @@ import {
   BarChart3, TableIcon, Maximize2, Minimize2, Trash2,
 } from 'lucide-react';
 import { Timestamp } from 'firebase/firestore';
+import { useAuth } from '../../../context/AuthContext';
 
 import {
   fetchFinishedGoods,
@@ -1063,7 +1064,8 @@ const FinishedGoodsPage = ({ readOnly = false }: FinishedGoodsPageProps) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const [tableMaximized, setTableMaximized] = useState(false);
-  const isAdmin = !readOnly;
+  const { canEditModule } = useAuth();
+  const isAdmin = !readOnly && canEditModule('finishedGoods');
 
   const [entries, setEntries] = useState<FinishedGoodEntry[]>([]);
   const [productionEntries, setProductionEntries] = useState<ProductionLedgerEntry[]>([]);
@@ -2158,7 +2160,7 @@ const FinishedGoodsPage = ({ readOnly = false }: FinishedGoodsPageProps) => {
                   <SortTh label="Dispatched Wt" colKey="dispatchedWeightKg" className="text-right w-28 min-w-[112px] max-w-[112px]" />
                   <SortTh label="Remaining Wt" colKey="remainingWeightKg" className="text-right w-28 min-w-[112px] max-w-[112px]" />
                   <th className="px-3 py-2 border-b border-slate-200 w-36 min-w-[144px] max-w-[144px]">Status</th>
-                  {isAdmin && <th className="px-3 py-2 border-b border-slate-200 text-center w-20 min-w-[80px] max-w-[80px] sticky right-0 z-30 bg-slate-100">Actions</th>}
+                  {isAdmin && <th className="px-3 py-2 border-b border-slate-200 text-center w-24 min-w-[96px] max-w-[96px] sticky right-0 z-30 bg-slate-100">Actions</th>}
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-slate-100 text-xs">
@@ -2230,12 +2232,14 @@ const FinishedGoodsPage = ({ readOnly = false }: FinishedGoodsPageProps) => {
                           <td className={`${bodyCell} text-right font-mono font-bold w-28 min-w-[112px] max-w-[112px]`}>{fmtKg(row.remainingWeightKg)}</td>
                           <td className={`${bodyCell} w-36 min-w-[144px] max-w-[144px]`}><StatusBadge status={row.status} /></td>
                           {isAdmin && (
-                            <td className={`${bodyCell} text-center sticky right-0 w-20 min-w-[80px] max-w-[80px] ${rowBg} group-hover:bg-slate-50`}>
-                              <Tooltip title="Edit">
-                                <IconButton size="small" onClick={() => setEditTarget(row)} sx={{ color: '#475569', p: 0.5, '&:hover': { background: '#f1f5f9', color: THEME_BLUE } }}>
-                                  <Edit size={13} />
-                                </IconButton>
-                              </Tooltip>
+                            <td className={`${bodyCell} text-center sticky right-0 w-24 min-w-[96px] max-w-[96px] ${rowBg} group-hover:bg-slate-50`}>
+                              <button
+                                type="button"
+                                onClick={() => setEditTarget(row)}
+                                className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                              >
+                                Edit
+                              </button>
                             </td>
                           )}
                         </tr>

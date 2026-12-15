@@ -326,3 +326,15 @@ html:has(.erp-app) {
 .erp-app table tbody tr:hover {
   background-color: #f8fafc;
 }
+
+/* Remove up/down spinner arrows from all number inputs across the ERP */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}

@@ -37,8 +37,9 @@ interface Props {
 }
 
 export const PurchaseOrderPage: React.FC<Props> = ({ accountsMode = false }) => {
-  const { user, profile } = useAuth();
-  const [activeTab, setActiveTab] = useState<number>(0);
+  const { user, profile, canEditModule, canDeleteModule } = useAuth();
+  const canEdit = canEditModule('purchaseOrder');
+  const [activeTab, setActiveTab] = useState<number>(() => (canEditModule('purchaseOrder') ? 0 : 1));
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
   const [loadingOrders, setLoadingOrders] = useState<boolean>(true);
   const [editingOrder, setEditingOrder] = useState<PurchaseOrder | null>(null);
@@ -59,7 +60,7 @@ export const PurchaseOrderPage: React.FC<Props> = ({ accountsMode = false }) => 
   // Role detection: accounts team cannot delete
   const userRole = (profile?.role || '').toLowerCase();
   const isAccounts = accountsMode || userRole.includes('accounts');
-  const canDelete = !isAccounts;
+  const canDelete = !isAccounts && canDeleteModule('purchaseOrder');
 
   // Real-time subscription to purchaseOrders collection
   useEffect(() => {
@@ -262,11 +263,13 @@ export const PurchaseOrderPage: React.FC<Props> = ({ accountsMode = false }) => 
             },
           }}
         >
-          <Tab
-            icon={<FilePlus size={18} />}
-            iconPosition="start"
-            label={editingOrder ? `Edit PO (${editingOrder.poNumber})` : 'New Purchase Order'}
-          />
+          {canEdit && (
+            <Tab
+              icon={<FilePlus size={18} />}
+              iconPosition="start"
+              label={editingOrder ? `Edit PO (${editingOrder.poNumber})` : 'New Purchase Order'}
+            />
+          )}
           <Tab
             icon={<History size={18} />}
             iconPosition="start"
@@ -276,7 +279,7 @@ export const PurchaseOrderPage: React.FC<Props> = ({ accountsMode = false }) => 
       </Box>
 
       {/* Tab Panels */}
-      {activeTab === 0 && (
+      {canEdit && activeTab === 0 && (
         <PurchaseOrderForm
           initialData={editingOrder}
           nextPoNumberSuggestion={nextPoSuggestion}
@@ -289,10 +292,11 @@ export const PurchaseOrderPage: React.FC<Props> = ({ accountsMode = false }) => 
         />
       )}
 
-      {activeTab === 1 && (
+      {(activeTab === 1 || !canEdit) && (
         <PurchaseOrderHistory
           orders={orders}
           loading={loadingOrders}
+          canEdit={canEdit}
           canDelete={canDelete}
           onEdit={handleEdit}
           onDelete={handleDelete}
@@ -318,7 +322,13 @@ export const PurchaseOrderPage: React.FC<Props> = ({ accountsMode = false }) => 
         <Alert
           onClose={() => setSnackbar({ ...snackbar, open: false })}
           severity={snackbar.severity}
-          sx={{ width: '100%', fontWeight: 600 }}
+          variant="filled"
+          sx={{
+            width: '100%',
+            fontWeight: 600,
+            ...(snackbar.severity === 'success' ? { bgcolor: '#16A34A', color: '#FFFFFF' } : {}),
+            ...(snackbar.severity === 'error' ? { bgcolor: '#DC2626', color: '#FFFFFF' } : {}),
+          }}
         >
           {snackbar.message}
         </Alert>

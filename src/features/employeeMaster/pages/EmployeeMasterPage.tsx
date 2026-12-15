@@ -29,7 +29,9 @@ import EmployeeForm from '../components/EmployeeForm';
 import EmployeeViewModal from '../components/EmployeeViewModal';
 
 const EmployeeMasterPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, canEditModule, canDeleteModule } = useAuth();
+  const canEdit = canEditModule('employeeMaster');
+  const canDelete = canDeleteModule('employeeMaster');
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -149,14 +151,16 @@ const EmployeeMasterPage: React.FC = () => {
           <Button variant="outlined" sx={{ mr: 2 }}>
             Export
           </Button>
-          <Button
-            variant="contained"
-            color="primary"
-            startIcon={<Plus size={20} />}
-            onClick={handleAddClick}
-          >
-            Add Employee
-          </Button>
+          {canEdit && (
+            <Button
+              variant="contained"
+              color="primary"
+              startIcon={<Plus size={20} />}
+              onClick={handleAddClick}
+            >
+              Add Employee
+            </Button>
+          )}
         </Box>
       </Box>
 
@@ -257,24 +261,47 @@ const EmployeeMasterPage: React.FC = () => {
                       color={row.employmentStatus === 'Active' ? 'success' : 'default'}
                     />
                   </TableCell>
-                  <TableCell align="right">
-                    <IconButton size="small" color="info" onClick={() => handleViewClick(row)}>
-                      <Eye size={18} />
-                    </IconButton>
-                    <IconButton size="small" color="primary" onClick={() => handleEditClick(row)}>
-                      <Edit size={18} />
-                    </IconButton>
-                    <Button
-                      size="small"
-                      color={row.employmentStatus === 'Active' ? 'warning' : 'success'}
-                      onClick={() => handleStatusToggle(row)}
-                      sx={{ ml: 1, minWidth: 'auto', px: 1, textTransform: 'none' }}
-                    >
-                      {row.employmentStatus === 'Active' ? 'Deactivate' : 'Activate'}
-                    </Button>
-                    <IconButton size="small" color="error" onClick={() => handleDeleteClick(row)}>
-                      <Trash2 size={18} />
-                    </IconButton>
+                  <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleViewClick(row)}
+                        className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      >
+                        View
+                      </button>
+                      {canEdit && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleEditClick(row)}
+                            className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleStatusToggle(row)}
+                            className={`px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border cursor-pointer ${
+                              row.employmentStatus === 'Active'
+                                ? 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100'
+                                : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                            }`}
+                          >
+                            {row.employmentStatus === 'Active' ? 'Deactivate' : 'Activate'}
+                          </button>
+                        </>
+                      )}
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteClick(row)}
+                          className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))

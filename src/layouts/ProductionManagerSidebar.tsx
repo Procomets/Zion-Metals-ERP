@@ -1,4 +1,4 @@
-import { Factory, Warehouse, Truck, ShieldCheck, IndianRupee } from 'lucide-react';
+import { Factory, Warehouse, Truck, ShieldCheck, IndianRupee, ClipboardList } from 'lucide-react';
 import { SidebarShell, type SidebarSection } from './SidebarShell';
 
 interface SidebarProps {
@@ -22,6 +22,7 @@ const ProductionManagerSidebar = ({
       items: [
         { text: 'Production Ledger', icon: <Factory size={17} strokeWidth={1.6} />, path: '/production/production-ledger' },
         { text: 'Warehouse', icon: <Warehouse size={17} strokeWidth={1.6} />, path: '/production/warehouse' },
+        { text: 'Inward Receipts', icon: <ClipboardList size={17} strokeWidth={1.6} />, path: '/production/inward-receipts' },
         { text: 'Dispatch Entry', icon: <Truck size={17} strokeWidth={1.6} />, path: '/production/dispatch' },
       ],
     },

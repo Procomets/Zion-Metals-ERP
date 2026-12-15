@@ -12,6 +12,7 @@ import {
   orderBy,
   Timestamp,
   serverTimestamp,
+  deleteField,
 } from 'firebase/firestore';
 import { db } from '../../../firebase/firebaseConfig';
 import type {
@@ -57,8 +58,13 @@ export const fetchCostLedger = async (): Promise<CostLedgerEntry[]> => {
     const totalProductionCostPerKg = Number(data.totalProductionCostPerKg) || (goodIngotsKg > 0 ? parseFloat((totalProductionCost / goodIngotsKg).toFixed(4)) : 0);
     const marginPercentage = Number(data.marginPercentage) || Number(data.sellingMarginPercentage) || 6;
     const sellingPricePerKg = Number(data.sellingPricePerKg) || 0;
-    // Admin-only field — preserved as-is (undefined if never set)
-    const soldPricePerKg = data.soldPricePerKg !== undefined ? Number(data.soldPricePerKg) : undefined;
+    // Admin / authorized-only field — preserved as-is (undefined if never set or blank)
+    const soldPricePerKg =
+      data.soldPricePerKg !== undefined &&
+      data.soldPricePerKg !== null &&
+      data.soldPricePerKg !== ''
+        ? Number(data.soldPricePerKg)
+        : undefined;
 
     const totalRevenue = Number(data.totalRevenue) || goodIngotsKg * sellingPricePerKg;
     const totalProfit = Number(data.totalProfit) || (totalRevenue - totalProductionCost);
@@ -113,8 +119,9 @@ export const addCostEntry = async (
     };
   });
 
-  const payload = {
+  const payload: Record<string, any> = {
     serialNo: nextSerial,
+    ...(form.productionId ? { productionId: form.productionId } : {}),
     heatNo: form.heatNo.trim(),
     date: dateTs,
     alloyType: form.alloyType.trim(),
@@ -135,6 +142,9 @@ export const addCostEntry = async (
     totalProductionCostPerKg: totals.totalProductionCostPerKg,
     marginPercentage: totals.marginPercentage,
     sellingPricePerKg: totals.sellingPricePerKg,
+    ...(form.soldPricePerKg !== undefined && form.soldPricePerKg !== null
+      ? { soldPricePerKg: Number(form.soldPricePerKg) }
+      : {}),
     totalRevenue: totals.totalRevenue,
     totalProfit: totals.totalProfit,
     profitMarginPercentage: totals.profitMarginPercentage,
@@ -196,6 +206,7 @@ export const updateCostEntry = async (
   }
 
   await updateDoc(doc(db, COL, id), {
+    ...(form.productionId ? { productionId: form.productionId } : {}),
     heatNo: form.heatNo.trim(),
     date: dateTs,
     alloyType: form.alloyType.trim(),
@@ -215,6 +226,11 @@ export const updateCostEntry = async (
     totalProductionCostPerKg: totals.totalProductionCostPerKg,
     marginPercentage: totals.marginPercentage,
     sellingPricePerKg: totals.sellingPricePerKg,
+    ...(form.soldPricePerKg === null
+      ? { soldPricePerKg: deleteField() }
+      : form.soldPricePerKg !== undefined
+        ? { soldPricePerKg: Number(form.soldPricePerKg) }
+        : {}),
     totalRevenue: totals.totalRevenue,
     totalProfit: totals.totalProfit,
     profitMarginPercentage: totals.profitMarginPercentage,
@@ -233,15 +249,14 @@ export const updateCostEntry = async (
   }
 };
 
-// ─── Update sold price per kg (admin-only) ───────────────────────────────────
-// This is the ONLY way soldPricePerKg is written — deliberately separate from
-// the standard form update to prevent accidental overwrites.
+// ─── Update sold price per kg (authorized users only) ────────────────────────
+// Accepts null to clear the value back to blank (undefined).
 export const updateSoldPricePerKg = async (
   id: string,
-  soldPrice: number,
+  soldPrice: number | null,
 ): Promise<void> => {
   await updateDoc(doc(db, COL, id), {
-    soldPricePerKg: soldPrice,
+    soldPricePerKg: soldPrice === null ? deleteField() : soldPrice,
     updatedAt: serverTimestamp(),
   });
 };
@@ -380,6 +395,11 @@ export const syncCostLedgerFromProduction = async (
     totalProductionCostPerKg: totals.totalProductionCostPerKg,
     marginPercentage: totals.marginPercentage,
     sellingPricePerKg: totals.sellingPricePerKg,
+    ...(form.soldPricePerKg === null
+      ? { soldPricePerKg: deleteField() }
+      : form.soldPricePerKg !== undefined
+        ? { soldPricePerKg: Number(form.soldPricePerKg) }
+        : {}),
     totalRevenue: totals.totalRevenue,
     totalProfit: totals.totalProfit,
     profitMarginPercentage: totals.profitMarginPercentage,

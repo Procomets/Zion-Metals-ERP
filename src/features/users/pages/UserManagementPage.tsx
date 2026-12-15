@@ -64,7 +64,9 @@ const getDesignationBadgeClass = (role: string | undefined) => {
 };
 
 const UserManagementPage = () => {
-  const { user: currentAuthUser } = useAuth();
+  const { user: currentAuthUser, canEditModule, canDeleteModule } = useAuth();
+  const canEdit = canEditModule('users');
+  const canDelete = canDeleteModule('users');
 
   const [users, setUsers] = useState<UserEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -391,14 +393,16 @@ const UserManagementPage = () => {
               Column Filters
             </Button>
 
-            <Button
-              variant="contained"
-              startIcon={<Plus size={15} />}
-              onClick={handleOpenAdd}
-              sx={{ height: 40, px: 2.25, fontSize: '0.8rem' }}
-            >
-              Add User
-            </Button>
+            {canEdit && (
+              <Button
+                variant="contained"
+                startIcon={<Plus size={15} />}
+                onClick={handleOpenAdd}
+                sx={{ height: 40, px: 2.25, fontSize: '0.8rem' }}
+              >
+                Add User
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -703,21 +707,28 @@ const UserManagementPage = () => {
                       {visibleCols.actions && (
                         <td className="px-4 py-3.5 whitespace-nowrap">
                           <div className="inline-flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEdit(row)}
-                              className="px-3 py-1 rounded-lg text-[11.5px] font-semibold bg-amber-50 text-amber-600 hover:bg-amber-100 transition-colors cursor-pointer"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              disabled={currentAuthUser?.uid === row.id}
-                              onClick={() => handleOpenDelete(row)}
-                              className="px-3 py-1 rounded-lg text-[11.5px] font-semibold bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                            >
-                              Delete
-                            </button>
+                            {canEdit && (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEdit(row)}
+                                className="px-3 py-1 rounded-lg text-[11.5px] font-semibold bg-amber-50 text-amber-600 hover:bg-amber-100 transition-colors cursor-pointer"
+                              >
+                                Edit
+                              </button>
+                            )}
+                            {canDelete && (
+                              <button
+                                type="button"
+                                disabled={currentAuthUser?.uid === row.id}
+                                onClick={() => handleOpenDelete(row)}
+                                className="px-3 py-1 rounded-lg text-[11.5px] font-semibold bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                              >
+                                Delete
+                              </button>
+                            )}
+                            {!canEdit && !canDelete && (
+                              <span className="text-[11px] text-slate-400">Locked</span>
+                            )}
                           </div>
                         </td>
                       )}

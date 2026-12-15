@@ -104,7 +104,9 @@ export const fetchMaterialReceipts = async (): Promise<MaterialReceipt[]> => {
 
 // ─── Add a material receipt ───────────────────────────────────────────────────
 export const addMaterialReceipt = async (
-  receipt: Omit<MaterialReceipt, 'id' | 'receiptNumber' | 'createdAt' | 'updatedAt' | 'dateReceived'>
+  receipt: Omit<MaterialReceipt, 'id' | 'receiptNumber' | 'createdAt' | 'updatedAt' | 'dateReceived'> & {
+    dateReceived?: Timestamp;
+  }
 ): Promise<void> => {
   const now = Timestamp.now();
   const receiptNumber = `REC-${Math.floor(100000 + Math.random() * 900000)}`;
@@ -121,7 +123,7 @@ export const addMaterialReceipt = async (
   await addDoc(collection(db, RECEIPTS_COL), {
     ...receipt,
     receiptNumber,
-    dateReceived: now,
+    dateReceived: receipt.dateReceived || now,
     createdAt: now,
     updatedAt: now,
   });
@@ -338,26 +340,9 @@ export const subscribeWarehouseStockMap = (
 
 // ─── Fetch warehouse stock map (keyed by materialId and uppercase materialCode) ─
 export const fetchWarehouseStockMap = async (): Promise<Record<string, number>> => {
-  const [invSnap, mmSnap] = await Promise.all([
-    getDocs(collection(db, INVENTORY_COL)),
-    getDocs(collection(db, MATERIAL_MASTER_COL)),
-  ]);
+  const invSnap = await getDocs(collection(db, INVENTORY_COL));
   const map: Record<string, number> = {};
 
-  // Seed fallback from materialMaster for materials without an inventory document yet
-  mmSnap.docs.forEach((d) => {
-    const data = d.data();
-    const stock = Number(data.currentAvailableQty) || 0;
-    map[d.id] = stock;
-    if (typeof data.materialId === 'string' && data.materialId) {
-      map[data.materialId] = stock;
-    }
-    if (typeof data.materialCode === 'string' && data.materialCode) {
-      map[data.materialCode.trim().toUpperCase()] = stock;
-    }
-  });
-
-  // Authoritative Warehouse inventory values overwrite fallbacks
   invSnap.docs.forEach((d) => {
     const data = d.data();
     const stock = Number(data.currentStockKg) || 0;

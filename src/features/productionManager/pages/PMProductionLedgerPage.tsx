@@ -135,11 +135,13 @@ const PMProductionLedgerPage = () => {
                           <Chip label={chipInfo.label} color={chipInfo.color} size="small" sx={{ fontSize: "0.68rem", height: 20, fontWeight: 700 }} />
                         </TableCell>
                         <TableCell onClick={(ev) => ev.stopPropagation()}>
-                          <Tooltip title="View Details">
-                            <IconButton size="small" sx={{ color: BLUE }} onClick={() => navigate(`/production/ledger/${row.id}`)}>
-                              <Eye size={14} />
-                            </IconButton>
-                          </Tooltip>
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/production/ledger/${row.id}`)}
+                            className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                          >
+                            View
+                          </button>
                         </TableCell>
                       </TableRow>
                     );

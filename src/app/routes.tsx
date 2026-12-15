@@ -19,6 +19,7 @@ import ExportCenterPage from '../features/exports/pages/ExportCenterPage';
 import UserManagementPage from '../features/users/pages/UserManagementPage';
 import MasterControllerPage from '../features/masterController/pages/MasterControllerPage';
 import WarehousePage from '../features/warehouse/pages/WarehousePage';
+import InwardReceiptsPage from '../features/warehouse/pages/InwardReceiptsPage';
 import FinishedGoodsPage from '../features/finishedGoods/pages/FinishedGoodsPage';
 import VendorMasterPage from '../features/vendorMaster/pages/VendorMasterPage';
 import AlloyMasterPage from '../features/alloyMaster/pages/AlloyMasterPage';
@@ -101,6 +102,10 @@ export const router = createBrowserRouter([
           {
             path: 'warehouse',
             element: <WarehousePage />,
+          },
+          {
+            path: 'inward-receipts',
+            element: <InwardReceiptsPage />,
           },
           {
             path: 'finished-goods',
@@ -202,6 +207,10 @@ export const router = createBrowserRouter([
             element: <WarehousePage productionManager />,
           },
           {
+            path: 'accounts/inward-receipts',
+            element: <InwardReceiptsPage />,
+          },
+          {
             path: 'accounts/expense-register',
             element: <MonthlyExpenseRegisterPage accountsMode />,
           },
@@ -239,6 +248,10 @@ export const router = createBrowserRouter([
           {
             path: 'production/warehouse',
             element: <WarehousePage productionManager />,
+          },
+          {
+            path: 'production/inward-receipts',
+            element: <InwardReceiptsPage productionManager />,
           },
           {
             path: 'production/dispatch',

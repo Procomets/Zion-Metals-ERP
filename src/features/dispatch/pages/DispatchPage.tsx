@@ -3,13 +3,15 @@ import {
   Box, Typography, Card, CardContent, Button, IconButton,
   Tooltip, CircularProgress, Dialog, DialogTitle, DialogContent,
   DialogActions, TextField, Select, MenuItem, FormControl,
-  InputLabel, Chip, Divider, Autocomplete, useTheme, useMediaQuery,
+  InputLabel, Chip, InputAdornment, useTheme, useMediaQuery,
 } from '@mui/material';
 import {
   Truck, Plus, Edit2, Trash2, RefreshCw, Search,
   ChevronLeft, ChevronRight, ArrowUpDown, Package,
   User, Car, FileText, X, AlertTriangle, Weight,
-  Hash, Building2, Maximize2, Minimize2
+  Hash, Building2, Maximize2, Minimize2, ArrowLeft,
+  ArrowRight, Check, CheckCircle2, Calendar, Layers,
+  Info, QrCode, Scale,
 } from 'lucide-react';
 import { Timestamp } from 'firebase/firestore';
 import ExcelJS from 'exceljs';
@@ -227,6 +229,7 @@ const DispatchDialog = ({ open, onClose, onSave, initial, finishedGoods, custome
   });
 
   const [form, setForm] = useState<DispatchFormData>(emptyForm());
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   // Available heats for dispatch (manuallyApproved, remaining > 0)
@@ -235,15 +238,52 @@ const DispatchDialog = ({ open, onClose, onSave, initial, finishedGoods, custome
     [finishedGoods]
   );
 
+  // Distinct alloys from finished goods inventory (plus initial alloy when editing)
+  const availableAlloys = useMemo(() => {
+    const set = new Set<string>();
+    availableHeats.forEach((fg) => {
+      if (fg.alloyType) set.add(fg.alloyType);
+    });
+    if (initial?.alloyType) set.add(initial.alloyType);
+    return Array.from(set).sort();
+  }, [availableHeats, initial]);
 
+  // All heat options for the currently selected alloy (preserving existing items during Edit)
+  const heatsForSelectedAlloy = useMemo(() => {
+    if (!form.alloyType) return [];
+    const byId = new Map<string, {
+      finishedGoodsId: string;
+      heatNo: string;
+      availableWeightKg: number;
+      availablePieces: number;
+    }>();
 
-  // Heats for the selected alloy (and not already added)
-  const heatsForAlloy = useMemo(() => {
-    const addedIds = new Set(form.dispatchItems.map((i) => i.finishedGoodsId));
-    return availableHeats.filter(
-      (fg) => (!form.alloyType || fg.alloyType === form.alloyType) && !addedIds.has(fg.id)
-    );
-  }, [availableHeats, form.alloyType, form.dispatchItems]);
+    availableHeats
+      .filter((fg) => fg.alloyType === form.alloyType)
+      .forEach((fg) => {
+        byId.set(fg.id, {
+          finishedGoodsId: fg.id,
+          heatNo: fg.heatNo,
+          availableWeightKg: fg.remainingWeightKg ?? 0,
+          availablePieces: fg.remainingPieces ?? 0,
+        });
+      });
+
+    if (initial && initial.alloyType === form.alloyType) {
+      initial.dispatchItems.forEach((item) => {
+        if (!byId.has(item.finishedGoodsId)) {
+          byId.set(item.finishedGoodsId, {
+            finishedGoodsId: item.finishedGoodsId,
+            heatNo: item.heatNo,
+            availableWeightKg: item.availableWeightKg ?? 0,
+            availablePieces: item.availablePieces ?? 0,
+          });
+        }
+      });
+    }
+
+    return Array.from(byId.values());
+  }, [availableHeats, form.alloyType, initial]);
 
   useEffect(() => {
     if (open) {
@@ -267,35 +307,43 @@ const DispatchDialog = ({ open, onClose, onSave, initial, finishedGoods, custome
       } else {
         setForm(emptyForm());
       }
+      setStep(1);
       setErrors({});
     }
   }, [open, initial]);
 
-  const addHeat = (fg: FinishedGoodEntry) => {
-    setForm((prev) => ({
-      ...prev,
-      alloyType: prev.alloyType || fg.alloyType,
-      dispatchItems: [
-        ...prev.dispatchItems,
-        {
-          finishedGoodsId: fg.id,
-          heatNo: fg.heatNo,
-          availableWeightKg: fg.remainingWeightKg ?? 0,
-          availablePieces: fg.remainingPieces ?? 0,
-          dispatchWeightKg: '',
-          dispatchPieces: '',
-        },
-      ],
-    }));
-  };
-
-  const removeHeat = (idx: number) => {
+  const toggleHeat = (heat: {
+    finishedGoodsId: string;
+    heatNo: string;
+    availableWeightKg: number;
+    availablePieces: number;
+  }) => {
     setForm((prev) => {
-      const newItems = prev.dispatchItems.filter((_, i) => i !== idx);
+      const exists = prev.dispatchItems.some((i) => i.finishedGoodsId === heat.finishedGoodsId);
+      if (exists) {
+        return {
+          ...prev,
+          dispatchItems: prev.dispatchItems.filter((i) => i.finishedGoodsId !== heat.finishedGoodsId),
+        };
+      }
+      const existingInitial = initial?.dispatchItems.find(
+        (i) => i.finishedGoodsId === heat.finishedGoodsId
+      );
       return {
         ...prev,
-        dispatchItems: newItems,
-        alloyType: newItems.length === 0 ? '' : prev.alloyType,
+        dispatchItems: [
+          ...prev.dispatchItems,
+          existingInitial
+            ? { ...existingInitial }
+            : {
+                finishedGoodsId: heat.finishedGoodsId,
+                heatNo: heat.heatNo,
+                availableWeightKg: heat.availableWeightKg,
+                availablePieces: heat.availablePieces,
+                dispatchWeightKg: '',
+                dispatchPieces: '',
+              },
+        ],
       };
     });
   };
@@ -308,6 +356,37 @@ const DispatchDialog = ({ open, onClose, onSave, initial, finishedGoods, custome
     });
   };
 
+  const totalWeight = useMemo(
+    () => form.dispatchItems.reduce((s, i) => s + (Number(i.dispatchWeightKg) || 0), 0),
+    [form.dispatchItems]
+  );
+  const totalPieces = useMemo(
+    () => form.dispatchItems.reduce((s, i) => s + (Number(i.dispatchPieces) || 0), 0),
+    [form.dispatchItems]
+  );
+
+  const selectedVendor = useMemo(
+    () => customers.find((c) => c.id === form.customerId),
+    [customers, form.customerId]
+  );
+
+  const step1Valid = Boolean(form.customerId && form.alloyType && form.dispatchDate);
+  const step2Valid = form.dispatchItems.length > 0;
+  const step3Valid =
+    form.dispatchItems.length > 0 &&
+    form.dispatchItems.every((item) => {
+      const wt = Number(item.dispatchWeightKg);
+      const pcs = Number(item.dispatchPieces);
+      return (
+        item.dispatchWeightKg !== '' &&
+        item.dispatchPieces !== '' &&
+        wt > 0 &&
+        wt <= item.availableWeightKg &&
+        pcs > 0 &&
+        pcs <= item.availablePieces
+      );
+    });
+
   const validate = (): boolean => {
     const e: Record<string, string> = {};
     if (!form.dispatchDate) e.dispatchDate = 'Required';
@@ -317,9 +396,9 @@ const DispatchDialog = ({ open, onClose, onSave, initial, finishedGoods, custome
       const wt = Number(item.dispatchWeightKg);
       const pcs = Number(item.dispatchPieces);
       if (!wt || wt <= 0) e[`wt_${idx}`] = 'Required';
-      if (wt > item.availableWeightKg) e[`wt_${idx}`] = `Max ${item.availableWeightKg} kg`;
+      if (wt > item.availableWeightKg) e[`wt_${idx}`] = `Exceeds available (Max ${item.availableWeightKg} kg)`;
       if (!pcs || pcs <= 0) e[`pcs_${idx}`] = 'Required';
-      if (pcs > item.availablePieces) e[`pcs_${idx}`] = `Max ${item.availablePieces} pcs`;
+      if (pcs > item.availablePieces) e[`pcs_${idx}`] = `Exceeds available (Max ${item.availablePieces} pcs)`;
     });
     if (!form.vehicleNumber.trim()) e.vehicleNumber = 'Required';
     if (!form.driverName.trim()) e.driverName = 'Required';
@@ -332,244 +411,688 @@ const DispatchDialog = ({ open, onClose, onSave, initial, finishedGoods, custome
     await onSave(form);
   };
 
-
+  const formattedDispatchDate = useMemo(() => {
+    if (!form.dispatchDate) return '—';
+    const d = new Date(`${form.dispatchDate}T00:00:00`);
+    return isNaN(d.getTime())
+      ? form.dispatchDate
+      : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  }, [form.dispatchDate]);
 
   return (
-    <Dialog 
-      open={open} 
-      onClose={onClose} 
-      maxWidth="md" 
-      fullWidth 
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth={false}
+      fullWidth
       fullScreen={isMobile}
-      slotProps={{ paper: { sx: { borderRadius: isMobile ? 0 : 3, maxHeight: isMobile ? '100vh' : '90vh' } } }}
+      slotProps={{
+        paper: {
+          sx: {
+            width: '100%',
+            maxWidth: isMobile ? '100%' : 560,
+            height: isMobile ? '100vh' : 580,
+            maxHeight: isMobile ? '100vh' : '90vh',
+            display: 'flex',
+            flexDirection: 'column',
+            borderRadius: isMobile ? 0 : '10px',
+            bgcolor: '#f8fafc',
+          },
+        },
+      }}
     >
-      <DialogTitle sx={{ pb: 1, borderBottom: '1px solid #f1f5f9' }}>
+      {/* Header */}
+      <DialogTitle sx={{ px: 2.5, py: 1.75, bgcolor: '#ffffff', borderBottom: '1px solid #f1f5f9' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Truck size={20} color={THEME} />
-            <Typography sx={{ fontWeight: 800, fontSize: '1.05rem', color: '#1e293b' }}>
-              {initial ? 'Edit Dispatch' : 'New Dispatch'}
-            </Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+            <IconButton
+              size="small"
+              onClick={() => (step > 1 ? setStep((s) => (s - 1) as 1 | 2 | 3 | 4) : onClose())}
+              sx={{ color: '#0f172a' }}
+            >
+              <ArrowLeft size={18} />
+            </IconButton>
+            <Box>
+              <Typography sx={{ fontWeight: 800, fontSize: '1.05rem', color: '#0f172a', lineHeight: 1.2 }}>
+                {initial ? 'Edit Dispatch' : 'New Dispatch'}
+              </Typography>
+              <Typography sx={{ fontSize: '0.73rem', color: '#64748b', fontWeight: 500 }}>
+                Outward Logistics
+              </Typography>
+            </Box>
           </Box>
-          <IconButton onClick={onClose} size="small"><X size={18} /></IconButton>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+            {step > 1 && (
+              <Button
+                size="small"
+                onClick={() => setStep((s) => (s - 1) as 1 | 2 | 3 | 4)}
+                sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.82rem', color: '#0f172a', minWidth: 'auto' }}
+              >
+                Back
+              </Button>
+            )}
+            <IconButton onClick={onClose} size="small" sx={{ color: '#64748b' }}>
+              <X size={18} />
+            </IconButton>
+          </Box>
         </Box>
       </DialogTitle>
 
-      <DialogContent sx={{ pt: '20px !important', display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-        {/* Row 1: Date + Customer */}
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 2fr' }, gap: 2 }}>
-          <TextField
-            label="Dispatch Date"
-            type="date"
-            size="small"
-            value={form.dispatchDate}
-            onChange={(e) => setForm((p) => ({ ...p, dispatchDate: e.target.value }))}
-            error={!!errors.dispatchDate}
-            helperText={errors.dispatchDate}
-            slotProps={{ inputLabel: { shrink: true } }}
-          />
-          <FormControl size="small" error={!!errors.customerId}>
-            <InputLabel>Customer</InputLabel>
-            <Select
-              label="Customer"
-              value={form.customerId}
-              onChange={(e) => {
-                const vendor = customers.find((c) => c.id === e.target.value);
-                setForm((p) => ({ ...p, customerId: e.target.value as string, customerName: vendor?.vendorName ?? '' }));
-              }}
-            >
-              {customers.map((c) => (
-                <MenuItem key={c.id} value={c.id}>
-                  <Box>
-                    <Typography sx={{ fontSize: '0.85rem', fontWeight: 600 }}>{c.vendorName}</Typography>
-                    <Typography sx={{ fontSize: '0.7rem', color: '#64748b' }}>{c.vendorCode} · {c.companyAddress?.city}</Typography>
-                  </Box>
-                </MenuItem>
-              ))}
-            </Select>
-            {errors.customerId && <Typography sx={{ fontSize: '0.7rem', color: '#d32f2f', mt: 0.25, ml: 1.5 }}>{errors.customerId}</Typography>}
-          </FormControl>
-        </Box>
-
-        {/* Row 2: Vehicle + Driver */}
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-          <TextField
-            label="Vehicle Number"
-            size="small"
-            value={form.vehicleNumber}
-            onChange={(e) => setForm((p) => ({ ...p, vehicleNumber: e.target.value.toUpperCase() }))}
-            error={!!errors.vehicleNumber}
-            helperText={errors.vehicleNumber}
-            placeholder="e.g. TN-2026-CM"
-          />
-          <TextField
-            label="Driver Name"
-            size="small"
-            value={form.driverName}
-            onChange={(e) => setForm((p) => ({ ...p, driverName: e.target.value }))}
-            error={!!errors.driverName}
-            helperText={errors.driverName}
-          />
-        </Box>
-
-        {/* Remarks */}
-        <TextField
-          label="Remarks (optional)"
-          size="small"
-          multiline
-          rows={2}
-          value={form.remarks}
-          onChange={(e) => setForm((p) => ({ ...p, remarks: e.target.value }))}
-        />
-
-        <Divider />
-
-        {/* Dispatch Items */}
-        <Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
-            <Typography sx={{ fontWeight: 700, fontSize: '0.9rem', color: '#1e293b' }}>
-              Dispatch Items
-            </Typography>
-            {form.alloyType && (
-              <Chip label={`Alloy: ${form.alloyType}`} size="small" sx={{ bgcolor: '#eff6ff', color: THEME, fontWeight: 700 }} />
-            )}
-          </Box>
-
-          {errors.items && (
-            <Typography sx={{ fontSize: '0.75rem', color: '#d32f2f', mb: 1 }}>{errors.items}</Typography>
-          )}
-
-          {/* Add heat selector */}
-          <Box sx={{ mb: 2 }}>
-            <Autocomplete
-              size="small"
-              options={heatsForAlloy}
-              getOptionLabel={(fg) => `${fg.heatNo} — ${fg.alloyType} (${fg.remainingWeightKg?.toFixed(1)} kg, ${fg.remainingPieces} pcs)`}
-              onChange={(_, fg) => { if (fg) addHeat(fg); }}
-              value={null}
-              renderInput={(params) => (
-                <TextField {...params} label="Add Heat Number from Finished Goods" placeholder="Search heat..." />
-              )}
-              noOptionsText={
-                availableHeats.length === 0
-                  ? 'No approved finished goods available'
-                  : form.alloyType
-                  ? `No more heats for ${form.alloyType}`
-                  : 'No heats available'
-              }
-            />
-          </Box>
-
-          {/* Item rows */}
-          {form.dispatchItems.length === 0 ? (
-            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', py: 2.5, bgcolor: '#f8fafc', borderRadius: 2, border: '1px dashed #cbd5e1' }}>
-              <Package size={24} color="#94a3b8" />
-              <Typography sx={{ fontSize: '0.8rem', color: '#94a3b8', mt: 0.5 }}>No heat numbers added yet</Typography>
-            </Box>
-          ) : (
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-              {/* Header */}
-              <Box sx={{ display: { xs: 'none', sm: 'grid' }, gridTemplateColumns: '1fr 1fr 1fr 1fr auto', gap: 1, px: 1.5 }}>
-                {['Heat No.', 'Dispatch Wt (kg)', 'Max Avail (kg)', 'Dispatch Pcs', ''].map((h) => (
-                  <Typography key={h} sx={{ fontSize: '0.65rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>{h}</Typography>
-                ))}
-              </Box>
-              {form.dispatchItems.map((item, idx) => (
+      {/* 4-Step Horizontal Progress Bar */}
+      <Box sx={{ bgcolor: '#ffffff', px: 3, py: 1.75, borderBottom: '1px solid #e2e8f0' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+          {([1, 2, 3, 4] as const).map((s, idx) => {
+            const completed = s < step;
+            const active = s === step;
+            return (
+              <Box key={s} sx={{ display: 'flex', alignItems: 'center', flex: idx < 3 ? 1 : 'initial' }}>
                 <Box
-                  key={idx}
-                  sx={{ 
-                    display: 'grid', 
-                    gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr 1fr 1fr auto' }, 
-                    gap: 1.5, 
-                    alignItems: 'center', 
-                    bgcolor: '#f8fafc', 
-                    border: '1px solid #e2e8f0', 
-                    borderRadius: 1.5, 
-                    px: 1.5, 
-                    py: 1 
+                  onClick={() => { if (completed) setStep(s); }}
+                  sx={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: '50%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '0.75rem',
+                    fontWeight: 800,
+                    cursor: completed ? 'pointer' : 'default',
+                    bgcolor: completed ? '#15803d' : active ? THEME : '#f1f5f9',
+                    color: completed || active ? '#ffffff' : '#64748b',
+                    flexShrink: 0,
+                    transition: 'all 0.2s',
                   }}
                 >
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gridColumn: { xs: '1 / -1', sm: 'auto' } }}>
-                    <Box>
-                      <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, color: THEME }}>{item.heatNo}</Typography>
-                      <Typography sx={{ fontSize: '0.65rem', color: '#94a3b8' }}>Avail: {item.availablePieces} pcs</Typography>
-                    </Box>
-                    <Box sx={{ display: { xs: 'block', sm: 'none' } }}>
-                      <IconButton size="small" onClick={() => removeHeat(idx)} sx={{ color: '#ef4444' }}>
-                        <X size={16} />
-                      </IconButton>
-                    </Box>
-                  </Box>
-
-                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                    <Typography sx={{ display: { xs: 'block', sm: 'none' }, fontSize: '0.65rem', fontWeight: 700, color: '#64748b' }}>Dispatch Wt (kg)</Typography>
-                    <TextField
-                      size="small"
-                      type="number"
-                      value={item.dispatchWeightKg}
-                      onChange={(e) => updateItem(idx, 'dispatchWeightKg', e.target.value)}
-                      error={!!errors[`wt_${idx}`]}
-                      helperText={errors[`wt_${idx}`] || (isMobile ? `Max: ${item.availableWeightKg} kg` : '')}
-                      slotProps={{ htmlInput: { min: 0, max: item.availableWeightKg, step: 0.1 } }}
-                      sx={{ '& .MuiInputBase-input': { fontSize: '0.82rem' } }}
-                    />
-                  </Box>
-
-                  <Typography sx={{ display: { xs: 'none', sm: 'block' }, fontSize: '0.75rem', color: '#64748b', pl: 0.5 }}>
-                    ≤ {item.availableWeightKg} kg
-                  </Typography>
-
-                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                    <Typography sx={{ display: { xs: 'block', sm: 'none' }, fontSize: '0.65rem', fontWeight: 700, color: '#64748b' }}>Dispatch Pieces</Typography>
-                    <TextField
-                      size="small"
-                      type="number"
-                      value={item.dispatchPieces}
-                      onChange={(e) => updateItem(idx, 'dispatchPieces', e.target.value)}
-                      error={!!errors[`pcs_${idx}`]}
-                      helperText={errors[`pcs_${idx}`] || (isMobile ? `Max: ${item.availablePieces} pcs` : '')}
-                      slotProps={{ htmlInput: { min: 0, max: item.availablePieces, step: 1 } }}
-                      sx={{ '& .MuiInputBase-input': { fontSize: '0.82rem' } }}
-                    />
-                  </Box>
-
-                  <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
-                    <IconButton size="small" onClick={() => removeHeat(idx)} sx={{ color: '#ef4444' }}>
-                      <X size={14} />
-                    </IconButton>
-                  </Box>
+                  {completed ? <Check size={14} strokeWidth={2.75} /> : s}
                 </Box>
-              ))}
+                {idx < 3 && (
+                  <Box
+                    sx={{
+                      flex: 1,
+                      height: '2px',
+                      mx: 1,
+                      bgcolor: completed ? '#16a34a' : '#e2e8f0',
+                      transition: 'background-color 0.2s',
+                    }}
+                  />
+                )}
+              </Box>
+            );
+          })}
+        </Box>
+      </Box>
 
-              {/* Totals row */}
-              {form.dispatchItems.length > 0 && (
-                <Box sx={{ display: 'flex', gap: 3, justifyContent: 'flex-end', px: 1, pt: 0.5 }}>
-                  <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#1e293b' }}>
-                    Total: {form.dispatchItems.reduce((s, i) => s + (Number(i.dispatchWeightKg) || 0), 0).toFixed(2)} kg
+      {/* Step Content */}
+      <DialogContent sx={{ p: 2.25, flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 1.75 }}>
+        {/* ── STEP 1: Vendor Selection, Alloy Type, Dispatch Date ── */}
+        {step === 1 && (
+          <>
+            {/* Vendor Selection Card */}
+            <Box sx={{ bgcolor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', p: 2 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, mb: 1.75 }}>
+                <Box sx={{ width: 28, height: 28, borderRadius: '6px', bgcolor: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Building2 size={15} color="#475569" />
+                </Box>
+                <Typography sx={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a' }}>
+                  Vendor Selection
+                </Typography>
+              </Box>
+
+              <FormControl fullWidth size="small" error={!!errors.customerId}>
+                <InputLabel>Vendor Code</InputLabel>
+                <Select
+                  label="Vendor Code"
+                  value={form.customerId}
+                  onChange={(e) => {
+                    const vendor = customers.find((c) => c.id === e.target.value);
+                    setForm((p) => ({
+                      ...p,
+                      customerId: e.target.value as string,
+                      customerName: vendor?.vendorName ?? '',
+                    }));
+                  }}
+                  startAdornment={
+                    <InputAdornment position="start" sx={{ mr: 0.75 }}>
+                      <QrCode size={16} color="#475569" />
+                    </InputAdornment>
+                  }
+                  renderValue={(val) => {
+                    const vendor = customers.find((c) => c.id === val);
+                    if (!vendor) return '';
+                    return `${vendor.vendorCode}${vendor.vendorName ? ` · ${vendor.vendorName}` : ''}`;
+                  }}
+                  sx={{ borderRadius: '6px' }}
+                >
+                  {customers.map((c) => (
+                    <MenuItem key={c.id} value={c.id}>
+                      <Box>
+                        <Typography sx={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a' }}>
+                          {c.vendorCode} — {c.vendorName}
+                        </Typography>
+                        {c.companyAddress?.city && (
+                          <Typography sx={{ fontSize: '0.7rem', color: '#64748b' }}>
+                            {c.companyAddress.city}
+                          </Typography>
+                        )}
+                      </Box>
+                    </MenuItem>
+                  ))}
+                </Select>
+                {errors.customerId && (
+                  <Typography sx={{ fontSize: '0.7rem', color: '#d32f2f', mt: 0.5, ml: 1 }}>
+                    {errors.customerId}
                   </Typography>
-                  <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#1e293b' }}>
-                    {form.dispatchItems.reduce((s, i) => s + (Number(i.dispatchPieces) || 0), 0)} pcs
+                )}
+              </FormControl>
+            </Box>
+
+            {/* Alloy Type Card */}
+            <Box sx={{ bgcolor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', p: 2 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, mb: 0.75 }}>
+                <Box sx={{ width: 28, height: 28, borderRadius: '6px', bgcolor: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Layers size={15} color="#475569" />
+                </Box>
+                <Typography sx={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a' }}>
+                  Alloy Type
+                </Typography>
+              </Box>
+              <Typography sx={{ fontSize: '0.78rem', color: '#64748b', mb: 1.5 }}>
+                Select an alloy from the finished goods inventory.
+              </Typography>
+
+              {availableAlloys.length === 0 ? (
+                <Box sx={{ py: 2, px: 1.5, bgcolor: '#f8fafc', borderRadius: '6px', border: '1px dashed #cbd5e1', textAlign: 'center' }}>
+                  <Typography sx={{ fontSize: '0.78rem', color: '#64748b' }}>
+                    No approved finished goods available in stock
                   </Typography>
+                </Box>
+              ) : (
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                  {availableAlloys.map((alloy) => {
+                    const selected = form.alloyType === alloy;
+                    return (
+                      <Button
+                        key={alloy}
+                        onClick={() =>
+                          setForm((p) => ({
+                            ...p,
+                            alloyType: alloy,
+                            dispatchItems: p.alloyType === alloy ? p.dispatchItems : [],
+                          }))
+                        }
+                        size="small"
+                        startIcon={selected ? <Check size={14} strokeWidth={2.5} /> : undefined}
+                        sx={{
+                          borderRadius: '6px',
+                          px: 1.75,
+                          py: 0.65,
+                          textTransform: 'none',
+                          fontWeight: 700,
+                          fontSize: '0.82rem',
+                          bgcolor: selected ? '#eff6ff' : '#ffffff',
+                          color: selected ? '#1d4ed8' : '#334155',
+                          border: selected ? '1.5px solid #2563eb' : '1px solid #e2e8f0',
+                          '&:hover': {
+                            bgcolor: selected ? '#dbeafe' : '#f8fafc',
+                          },
+                        }}
+                      >
+                        {alloy}
+                      </Button>
+                    );
+                  })}
                 </Box>
               )}
             </Box>
-          )}
-        </Box>
+
+            {/* Dispatch Date Card */}
+            <Box sx={{ bgcolor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', p: 2 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, mb: 1.75 }}>
+                <Box sx={{ width: 28, height: 28, borderRadius: '6px', bgcolor: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Calendar size={15} color="#475569" />
+                </Box>
+                <Typography sx={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a' }}>
+                  Dispatch Date
+                </Typography>
+              </Box>
+              <TextField
+                fullWidth
+                label="Date"
+                type="date"
+                size="small"
+                value={form.dispatchDate}
+                onChange={(e) => setForm((p) => ({ ...p, dispatchDate: e.target.value }))}
+                error={!!errors.dispatchDate}
+                helperText={errors.dispatchDate}
+                slotProps={{
+                  inputLabel: { shrink: true },
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <Calendar size={16} color="#475569" />
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+              />
+            </Box>
+          </>
+        )}
+
+        {/* ── STEP 2: Heat Selection ── */}
+        {step === 2 && (
+          <>
+            <Box
+              sx={{
+                bgcolor: '#f1f5f9',
+                border: '1px solid #e2e8f0',
+                borderRadius: '8px',
+                px: 1.75,
+                py: 1.25,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1.25,
+              }}
+            >
+              <Info size={17} color="#475569" style={{ flexShrink: 0 }} />
+              <Typography sx={{ fontSize: '0.82rem', color: '#334155', lineHeight: 1.4 }}>
+                Select heat numbers for <strong>{form.alloyType}</strong>. You can select multiple heats.
+              </Typography>
+            </Box>
+
+            {heatsForSelectedAlloy.length === 0 ? (
+              <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', py: 4, bgcolor: '#ffffff', borderRadius: '8px', border: '1px dashed #cbd5e1' }}>
+                <Package size={28} color="#94a3b8" />
+                <Typography sx={{ fontSize: '0.84rem', color: '#64748b', mt: 1 }}>
+                  No heats available for {form.alloyType}
+                </Typography>
+              </Box>
+            ) : (
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+                {heatsForSelectedAlloy.map((heat) => {
+                  const selected = form.dispatchItems.some(
+                    (i) => i.finishedGoodsId === heat.finishedGoodsId
+                  );
+                  return (
+                    <Box
+                      key={heat.finishedGoodsId}
+                      onClick={() => toggleHeat(heat)}
+                      sx={{
+                        bgcolor: '#ffffff',
+                        border: selected ? `1.5px solid ${THEME}` : '1px solid #e2e8f0',
+                        borderRadius: '8px',
+                        px: 1.75,
+                        py: 1.35,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 1.5,
+                        cursor: 'pointer',
+                        transition: 'border-color 0.15s',
+                        '&:hover': { borderColor: selected ? THEME : '#94a3b8' },
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          width: 20,
+                          height: 20,
+                          borderRadius: '4px',
+                          bgcolor: selected ? THEME : '#ffffff',
+                          border: selected ? `1.5px solid ${THEME}` : '1.5px solid #cbd5e1',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {selected && <Check size={13} strokeWidth={3} color="#ffffff" />}
+                      </Box>
+                      <Box>
+                        <Typography sx={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a', mb: 0.25 }}>
+                          Heat #{heat.heatNo}
+                        </Typography>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: '#64748b' }}>
+                            <Scale size={13} />
+                            <Typography sx={{ fontSize: '0.78rem', fontWeight: 500 }}>
+                              {heat.availableWeightKg.toFixed(1)} kg
+                            </Typography>
+                          </Box>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: '#64748b' }}>
+                            <Package size={13} />
+                            <Typography sx={{ fontSize: '0.78rem', fontWeight: 500 }}>
+                              {heat.availablePieces} pcs
+                            </Typography>
+                          </Box>
+                        </Box>
+                      </Box>
+                    </Box>
+                  );
+                })}
+              </Box>
+            )}
+          </>
+        )}
+
+        {/* ── STEP 3: Quantities & Live Stock Summary ── */}
+        {step === 3 && (
+          <>
+            <Box
+              sx={{
+                bgcolor: '#fff7ed',
+                border: '1px solid #fed7aa',
+                borderRadius: '8px',
+                px: 1.75,
+                py: 1.25,
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 1.25,
+              }}
+            >
+              <Info size={17} color="#c2410c" style={{ flexShrink: 0, marginTop: 2 }} />
+              <Typography sx={{ fontSize: '0.8rem', color: '#c2410c', fontWeight: 500, lineHeight: 1.4 }}>
+                Enter dispatch weight and pieces for each selected heat. Values cannot exceed available stock.
+              </Typography>
+            </Box>
+
+            {form.dispatchItems.map((item, idx) => {
+              const wtStr = item.dispatchWeightKg;
+              const pcsStr = item.dispatchPieces;
+              const wtNum = Number(wtStr);
+              const pcsNum = Number(pcsStr);
+              const wtExceeds = wtStr !== '' && wtNum > item.availableWeightKg;
+              const wtInvalid = wtStr !== '' && wtNum <= 0;
+              const pcsExceeds = pcsStr !== '' && pcsNum > item.availablePieces;
+              const pcsInvalid = pcsStr !== '' && pcsNum <= 0;
+
+              return (
+                <Box
+                  key={item.finishedGoodsId}
+                  sx={{ bgcolor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', p: 2 }}
+                >
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+                    <Typography sx={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a' }}>
+                      Heat #{item.heatNo}
+                    </Typography>
+                    <Typography sx={{ fontSize: '0.76rem', color: '#64748b', fontWeight: 500 }}>
+                      Avail: {item.availableWeightKg.toFixed(1)} kg | {item.availablePieces} pcs
+                    </Typography>
+                  </Box>
+
+                  <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
+                    <TextField
+                      size="small"
+                      type="number"
+                      label="Dispatch Weight (kg)"
+                      placeholder="Dispatch Weight (kg)"
+                      value={item.dispatchWeightKg}
+                      onChange={(e) => updateItem(idx, 'dispatchWeightKg', e.target.value)}
+                      error={wtExceeds || wtInvalid || !!errors[`wt_${idx}`]}
+                      helperText={
+                        wtExceeds
+                          ? 'Exceeds available'
+                          : wtInvalid
+                          ? 'Must be > 0'
+                          : errors[`wt_${idx}`] || ''
+                      }
+                      slotProps={{
+                        htmlInput: { min: 0, max: item.availableWeightKg, step: 0.1 },
+                        input: {
+                          endAdornment: (
+                            <InputAdornment position="end">
+                              <Typography sx={{ fontSize: '0.78rem', color: '#64748b' }}>kg</Typography>
+                            </InputAdornment>
+                          ),
+                        },
+                      }}
+                      sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+                    />
+
+                    <TextField
+                      size="small"
+                      type="number"
+                      label="Dispatch Pieces"
+                      placeholder="Dispatch Pieces"
+                      value={item.dispatchPieces}
+                      onChange={(e) => updateItem(idx, 'dispatchPieces', e.target.value)}
+                      error={pcsExceeds || pcsInvalid || !!errors[`pcs_${idx}`]}
+                      helperText={
+                        pcsExceeds
+                          ? 'Exceeds available'
+                          : pcsInvalid
+                          ? 'Must be > 0'
+                          : errors[`pcs_${idx}`] || ''
+                      }
+                      slotProps={{
+                        htmlInput: { min: 0, max: item.availablePieces, step: 1 },
+                        input: {
+                          endAdornment: (
+                            <InputAdornment position="end">
+                              <Typography sx={{ fontSize: '0.78rem', color: '#64748b' }}>pcs</Typography>
+                            </InputAdornment>
+                          ),
+                        },
+                      }}
+                      sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+                    />
+                  </Box>
+                </Box>
+              );
+            })}
+
+            {/* Dispatch Summary Card */}
+            <Box sx={{ bgcolor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', p: 2 }}>
+              <Typography sx={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a', textAlign: 'center', mb: 1.25 }}>
+                Dispatch Summary
+              </Typography>
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', alignItems: 'center' }}>
+                <Box sx={{ textAlign: 'center', borderRight: '1px solid #e2e8f0', pr: 1 }}>
+                  <Typography sx={{ fontWeight: 800, fontSize: '1.15rem', color: '#0f172a' }}>
+                    {totalWeight.toFixed(2)} kg
+                  </Typography>
+                  <Typography sx={{ fontSize: '0.74rem', color: '#64748b', mt: 0.25 }}>
+                    Total Weight
+                  </Typography>
+                </Box>
+                <Box sx={{ textAlign: 'center', pl: 1 }}>
+                  <Typography sx={{ fontWeight: 800, fontSize: '1.15rem', color: '#0f172a' }}>
+                    {totalPieces}
+                  </Typography>
+                  <Typography sx={{ fontSize: '0.74rem', color: '#64748b', mt: 0.25 }}>
+                    Total Pieces
+                  </Typography>
+                </Box>
+              </Box>
+            </Box>
+          </>
+        )}
+
+        {/* ── STEP 4: Review Summary, Transport Details & Heat Breakdown ── */}
+        {step === 4 && (
+          <>
+            {/* Summary Overview Card */}
+            <Box sx={{ bgcolor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', p: 2, display: 'flex', flexDirection: 'column', gap: 0.85 }}>
+              {[
+                ['Vendor Code', selectedVendor?.vendorCode || form.customerName || '—'],
+                ['Customer', form.customerName || '—'],
+                ['Alloy Type', form.alloyType || '—'],
+                ['Dispatch Date', formattedDispatchDate],
+                ['Total Weight', `${totalWeight.toFixed(2)} kg`],
+                ['Total Pieces', `${totalPieces}`],
+                ['Heats', `${form.dispatchItems.length}`],
+              ].map(([label, val]) => (
+                <Box key={label} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography sx={{ fontSize: '0.82rem', color: '#64748b', fontWeight: 500 }}>{label}</Typography>
+                  <Typography sx={{ fontSize: '0.84rem', color: '#0f172a', fontWeight: 700 }}>{val}</Typography>
+                </Box>
+              ))}
+            </Box>
+
+            {/* Transport Details Card */}
+            <Box sx={{ bgcolor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+                <Box sx={{ width: 28, height: 28, borderRadius: '6px', bgcolor: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Car size={15} color="#475569" />
+                </Box>
+                <Typography sx={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a' }}>
+                  Transport Details
+                </Typography>
+              </Box>
+
+              <TextField
+                fullWidth
+                label="Vehicle Number"
+                placeholder="e.g. TN-2026-CM"
+                size="small"
+                value={form.vehicleNumber}
+                onChange={(e) => setForm((p) => ({ ...p, vehicleNumber: e.target.value.toUpperCase() }))}
+                error={!!errors.vehicleNumber}
+                helperText={errors.vehicleNumber}
+                slotProps={{
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <Car size={16} color="#475569" />
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+              />
+
+              <TextField
+                fullWidth
+                label="Driver Name"
+                size="small"
+                value={form.driverName}
+                onChange={(e) => setForm((p) => ({ ...p, driverName: e.target.value }))}
+                error={!!errors.driverName}
+                helperText={errors.driverName}
+                slotProps={{
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <User size={16} color="#475569" />
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+              />
+
+              <TextField
+                fullWidth
+                label="Remarks (optional)"
+                size="small"
+                multiline
+                rows={2}
+                value={form.remarks}
+                onChange={(e) => setForm((p) => ({ ...p, remarks: e.target.value }))}
+                slotProps={{
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start" sx={{ alignSelf: 'flex-start', mt: 1 }}>
+                        <FileText size={16} color="#475569" />
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+              />
+            </Box>
+
+            {/* Heat Breakdown Card */}
+            <Box sx={{ bgcolor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', p: 2 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, mb: 1.25 }}>
+                <Box sx={{ width: 28, height: 28, borderRadius: '6px', bgcolor: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <FileText size={15} color="#475569" />
+                </Box>
+                <Typography sx={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a' }}>
+                  Heat Breakdown
+                </Typography>
+              </Box>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.85 }}>
+                {form.dispatchItems.map((item) => (
+                  <Box
+                    key={item.finishedGoodsId}
+                    sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+                  >
+                    <Typography sx={{ fontWeight: 700, fontSize: '0.84rem', color: '#0f172a' }}>
+                      Heat #{item.heatNo}
+                    </Typography>
+                    <Typography sx={{ fontSize: '0.82rem', color: '#64748b', fontWeight: 500 }}>
+                      {Number(item.dispatchWeightKg || 0).toFixed(1)} kg | {item.dispatchPieces || 0} pcs
+                    </Typography>
+                  </Box>
+                ))}
+              </Box>
+            </Box>
+          </>
+        )}
       </DialogContent>
 
-      <DialogActions sx={{ px: 3, py: 2, borderTop: '1px solid #f1f5f9', gap: 1 }}>
-        <Button onClick={onClose} variant="outlined" sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
-          Cancel
-        </Button>
-        <Button
-          onClick={handleSave}
-          variant="contained"
-          disabled={saving}
-          startIcon={saving ? <CircularProgress size={14} color="inherit" /> : <Truck size={15} />}
-          sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 700, bgcolor: THEME }}
-        >
-          {saving ? 'Saving…' : initial ? 'Update Dispatch' : 'Create Dispatch'}
-        </Button>
+      {/* Footer Navigation & Submit */}
+      <DialogActions sx={{ px: 2.5, py: 1.75, bgcolor: '#ffffff', borderTop: '1px solid #e2e8f0', gap: 1.25 }}>
+        {step > 1 && (
+          <Button
+            onClick={() => setStep((s) => (s - 1) as 1 | 2 | 3 | 4)}
+            variant="outlined"
+            startIcon={<ArrowLeft size={15} />}
+            sx={{
+              borderRadius: '6px',
+              textTransform: 'none',
+              fontWeight: 600,
+              color: '#0f172a',
+              borderColor: '#cbd5e1',
+              py: 0.9,
+              px: 2.25,
+            }}
+          >
+            Back
+          </Button>
+        )}
+
+        {step < 4 ? (
+          <Button
+            fullWidth={step === 1}
+            variant="contained"
+            disabled={(step === 1 && !step1Valid) || (step === 2 && !step2Valid) || (step === 3 && !step3Valid)}
+            onClick={() => setStep((s) => (s + 1) as 1 | 2 | 3 | 4)}
+            startIcon={<ArrowRight size={16} />}
+            sx={{
+              flex: step > 1 ? 1 : undefined,
+              borderRadius: '6px',
+              textTransform: 'none',
+              fontWeight: 700,
+              py: 1,
+              bgcolor: THEME,
+              '&:hover': { bgcolor: '#1e293b' },
+              '&.Mui-disabled': { bgcolor: '#e2e8f0', color: '#94a3b8' },
+            }}
+          >
+            Continue
+          </Button>
+        ) : (
+          <Button
+            fullWidth
+            onClick={handleSave}
+            variant="contained"
+            disabled={saving}
+            startIcon={saving ? <CircularProgress size={15} color="inherit" /> : <CheckCircle2 size={16} />}
+            sx={{
+              flex: 1,
+              borderRadius: '6px',
+              textTransform: 'none',
+              fontWeight: 700,
+              py: 1,
+              bgcolor: THEME,
+              '&:hover': { bgcolor: '#1e293b' },
+            }}
+          >
+            {saving ? 'Saving…' : initial ? 'Update Dispatch' : 'Submit Dispatch'}
+          </Button>
+        )}
       </DialogActions>
     </Dialog>
   );
@@ -639,7 +1162,9 @@ const KpiCard = ({ label, value, sub }: { icon?: React.ReactNode; label: string;
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function DispatchPage({ readOnly = false, noDelete = false }: { readOnly?: boolean; noDelete?: boolean }) {
-  const { user } = useAuth();
+  const { user, canEditModule, canDeleteModule } = useAuth();
+  const canEdit = !readOnly && canEditModule('dispatch');
+  const canDelete = !readOnly && !noDelete && canDeleteModule('dispatch');
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const [tableMaximized, setTableMaximized] = useState(false);
@@ -976,7 +1501,7 @@ export default function DispatchPage({ readOnly = false, noDelete = false }: { r
           >
             Export Excel
           </ExportExcelButton>
-          {!readOnly && (
+          {canEdit && (
             <Button
               variant="contained"
               startIcon={<Plus size={16} />}
@@ -1289,21 +1814,30 @@ export default function DispatchPage({ readOnly = false, noDelete = false }: { r
                           </Box>
                         </td>
                         {!readOnly && (
-                          <td style={{ padding: '10px 14px', textAlign: 'center', borderBottom: '1px solid #e2e8f0', verticalAlign: 'middle' }}>
-                            <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'center' }}>
-                              <Tooltip title="Edit">
-                                <IconButton size="small" onClick={() => openEdit(d)} sx={{ color: THEME, '&:hover': { bgcolor: '#eff6ff' } }}>
-                                  <Edit2 size={14} />
-                                </IconButton>
-                              </Tooltip>
-                              {!noDelete && (
-                                <Tooltip title="Delete">
-                                  <IconButton size="small" onClick={() => setDeleteTarget(d)} sx={{ color: '#ef4444', '&:hover': { bgcolor: '#fef2f2' } }}>
-                                    <Trash2 size={14} />
-                                  </IconButton>
-                                </Tooltip>
+                          <td style={{ padding: '10px 14px', textAlign: 'center', borderBottom: '1px solid #e2e8f0', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                            <div className="inline-flex items-center gap-1.5">
+                              {canEdit && (
+                                <button
+                                  type="button"
+                                  onClick={() => openEdit(d)}
+                                  className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                                >
+                                  Edit
+                                </button>
                               )}
-                            </Box>
+                              {canDelete && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget(d)}
+                                  className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                >
+                                  Delete
+                                </button>
+                              )}
+                              {!canEdit && !canDelete && (
+                                <span className="text-[11px] text-slate-400">Locked</span>
+                              )}
+                            </div>
                           </td>
                         )}
                       </tr>
@@ -1482,21 +2016,30 @@ export default function DispatchPage({ readOnly = false, noDelete = false }: { r
                               )}
                             </td>
                             {!readOnly && (
-                              <td rowSpan={items.length} style={{ padding: '10px 14px', textAlign: 'center', borderBottom: '1px solid #e2e8f0', verticalAlign: 'middle' }}>
-                                <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'center' }}>
-                                  <Tooltip title="Edit">
-                                    <IconButton size="small" onClick={() => openEdit(d)} sx={{ color: '#475569', '&:hover': { bgcolor: '#f1f5f9', color: '#0B0F17' } }}>
-                                      <Edit2 size={14} />
-                                    </IconButton>
-                                  </Tooltip>
-                                  {!noDelete && (
-                                    <Tooltip title="Delete">
-                                      <IconButton size="small" onClick={() => setDeleteTarget(d)} sx={{ color: '#ef4444', '&:hover': { bgcolor: '#fef2f2' } }}>
-                                        <Trash2 size={14} />
-                                      </IconButton>
-                                    </Tooltip>
+                              <td rowSpan={items.length} style={{ padding: '10px 14px', textAlign: 'center', borderBottom: '1px solid #e2e8f0', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                                <div className="inline-flex items-center gap-1.5">
+                                  {canEdit && (
+                                    <button
+                                      type="button"
+                                      onClick={() => openEdit(d)}
+                                      className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                                    >
+                                      Edit
+                                    </button>
                                   )}
-                                </Box>
+                                  {canDelete && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setDeleteTarget(d)}
+                                      className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                    >
+                                      Delete
+                                    </button>
+                                  )}
+                                  {!canEdit && !canDelete && (
+                                    <span className="text-[11px] text-slate-400">Locked</span>
+                                  )}
+                                </div>
                               </td>
                             )}
                           </>

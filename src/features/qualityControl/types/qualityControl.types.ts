@@ -16,6 +16,7 @@ export interface QualityControlEntry {
 
   // Identity
   qualityControlId: string;      // e.g. "AUTO_GENERATED"
+  productionId?: string;         // immutable Process ID e.g. "PRD-001"
   heatNo: string;                // e.g. "HEAT-TEST"
   productionLedgerId: string;    // reference to productionLedger doc
   finishedGoodsId: string;       // reference to finishedGoods doc
@@ -66,7 +67,8 @@ export interface QCNotification {
 }
 
 export interface CreateQCEntryInput {
-  notificationId: string;
+  notificationId?: string;
+  productionId?: string;
   heatNo: string;
   productionLedgerId: string;
   alloyType: string;

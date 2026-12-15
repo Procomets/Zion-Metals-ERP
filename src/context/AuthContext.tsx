@@ -9,7 +9,11 @@ import {
   signOut,
   updateProfile,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, onSnapshot, serverTimestamp, type Unsubscribe } from 'firebase/firestore';
+import {
+  subscribeAccessLockSettings,
+  type ModuleLockState,
+} from '../services/settings.service';
 import { auth, db } from '../firebase/firebaseConfig';
 import {
   ERP_MODULES,
@@ -36,6 +40,9 @@ interface AuthContextType {
   canViewModule: (moduleKey: string) => boolean;
   canEditModule: (moduleKey: string) => boolean;
   canDeleteModule: (moduleKey: string) => boolean;
+  isModuleEditLocked: (moduleKey: string) => boolean;
+  isModuleDeleteLocked: (moduleKey: string) => boolean;
+  moduleLocks: Record<string, ModuleLockState>;
   getFirstAccessibleRoute: () => string;
 }
 
@@ -44,46 +51,72 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [moduleLocks, setModuleLocks] = useState<Record<string, ModuleLockState>>({});
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+    let unsubProfile: Unsubscribe | null = null;
+    let unsubLocks: Unsubscribe | null = null;
+
+    const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
+      if (unsubProfile) {
+        unsubProfile();
+        unsubProfile = null;
+      }
+      if (unsubLocks) {
+        unsubLocks();
+        unsubLocks = null;
+      }
+
       if (currentUser) {
-        try {
-          const userDoc = await getDoc(doc(db, 'users', currentUser.uid));
-          if (userDoc.exists()) {
-            const data = userDoc.data();
-            setProfile({
-              name: data.name || currentUser.displayName || 'Admin User',
-              role: data.role || 'Plant Manager',
-              status: data.status || 'Active',
-              modulePermissions: data.modulePermissions,
-            });
-          } else {
+        unsubLocks = subscribeAccessLockSettings((settings) => {
+          setModuleLocks(settings.locks || {});
+        });
+        unsubProfile = onSnapshot(
+          doc(db, 'users', currentUser.uid),
+          (userDoc) => {
+            if (userDoc.exists()) {
+              const data = userDoc.data();
+              setProfile({
+                name: data.name || currentUser.displayName || 'Admin User',
+                role: data.role || 'Plant Manager',
+                status: data.status || 'Active',
+                modulePermissions: data.modulePermissions,
+              });
+            } else {
+              setProfile({
+                name: currentUser.displayName || 'Admin User',
+                role: 'Plant Manager',
+                status: 'Active',
+              });
+            }
+            setUser(currentUser);
+            setLoading(false);
+          },
+          (err) => {
+            console.error('Failed to load user profile', err);
             setProfile({
               name: currentUser.displayName || 'Admin User',
               role: 'Plant Manager',
               status: 'Active',
             });
+            setUser(currentUser);
+            setLoading(false);
           }
-        } catch (err) {
-          console.error('Failed to load user profile', err);
-          setProfile({
-            name: currentUser.displayName || 'Admin User',
-            role: 'Plant Manager',
-            status: 'Active',
-          });
-        }
-        setUser(currentUser);
-        setLoading(false);
+        );
       } else {
         setUser(null);
         setProfile(null);
+        setModuleLocks({});
         setLoading(false);
       }
     });
 
-    return () => unsubscribe();
+    return () => {
+      if (unsubProfile) unsubProfile();
+      if (unsubLocks) unsubLocks();
+      unsubscribeAuth();
+    };
   }, []);
 
   const login = async (email: string, password: string) => {
@@ -181,26 +214,63 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const isAdminRole = (profile?.role || '').toLowerCase() === 'admin';
 
+  const getEffectivePerm = (moduleKey: string) => {
+    if (!profile?.modulePermissions) return undefined;
+    if (profile.modulePermissions[moduleKey] !== undefined) {
+      return profile.modulePermissions[moduleKey];
+    }
+    if (moduleKey === 'inwardReceipts') {
+      return profile.modulePermissions['warehouse'];
+    }
+    return undefined;
+  };
+
   const canViewModule = (moduleKey: string): boolean => {
     if (!profile) return false;
     if (profile.modulePermissions) {
-      return Boolean(profile.modulePermissions[moduleKey]?.view);
+      const perm = getEffectivePerm(moduleKey);
+      if (perm !== undefined) return Boolean(perm.view);
+      // Explicit opt-in required for granular sub-permissions when modulePermissions exists
+      if (moduleKey === 'costLedgerProfit' || moduleKey === 'qualityApproval') return false;
+      return isAdminRole;
     }
     return isAdminRole;
   };
 
+  const isModuleEditLocked = (moduleKey: string): boolean => {
+    if (moduleLocks[moduleKey]?.lockEdit) return true;
+    if (moduleKey === 'costLedgerProfit' && moduleLocks['costLedger']?.lockEdit) return true;
+    return false;
+  };
+
+  const isModuleDeleteLocked = (moduleKey: string): boolean => {
+    if (moduleLocks[moduleKey]?.lockDelete) return true;
+    if (moduleKey === 'costLedgerProfit' && moduleLocks['costLedger']?.lockDelete) return true;
+    return false;
+  };
+
   const canEditModule = (moduleKey: string): boolean => {
     if (!profile) return false;
+    // First-preference individual module lock overrides all role & admin permissions
+    if (isModuleEditLocked(moduleKey)) return false;
     if (profile.modulePermissions) {
-      return Boolean(profile.modulePermissions[moduleKey]?.edit);
+      const perm = getEffectivePerm(moduleKey);
+      if (perm !== undefined) return Boolean(perm.edit);
+      if (moduleKey === 'costLedgerProfit' || moduleKey === 'qualityApproval') return false;
+      return isAdminRole;
     }
     return isAdminRole;
   };
 
   const canDeleteModule = (moduleKey: string): boolean => {
     if (!profile) return false;
+    // First-preference individual module lock overrides all role & admin permissions
+    if (isModuleDeleteLocked(moduleKey)) return false;
     if (profile.modulePermissions) {
-      return Boolean(profile.modulePermissions[moduleKey]?.delete);
+      const perm = getEffectivePerm(moduleKey);
+      if (perm !== undefined) return Boolean(perm.delete);
+      if (moduleKey === 'costLedgerProfit' || moduleKey === 'qualityApproval') return false;
+      return isAdminRole;
     }
     return isAdminRole;
   };
@@ -208,7 +278,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const getFirstAccessibleRoute = (): string => {
     if (profile?.modulePermissions) {
       const first = ERP_MODULES.find((m) => profile.modulePermissions?.[m.key]?.view);
-      if (first) return first.path;
+      if (first) {
+        if (first.key === 'qualityApproval') return '/quality-control';
+        if (first.key === 'costLedgerProfit') return '/cost-ledger';
+        return first.path;
+      }
     }
     const role = (profile?.role || '').toLowerCase();
     if (role.includes('accounts')) return '/accounts/finished-goods';
@@ -230,6 +304,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         canViewModule,
         canEditModule,
         canDeleteModule,
+        isModuleEditLocked,
+        isModuleDeleteLocked,
+        moduleLocks,
         getFirstAccessibleRoute,
       }}
     >

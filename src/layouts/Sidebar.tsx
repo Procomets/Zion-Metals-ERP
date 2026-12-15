@@ -18,6 +18,7 @@ import {
   ReceiptText,
   Settings,
   SlidersHorizontal,
+  ClipboardList,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { SidebarShell, type SidebarNavItem, type SidebarSection } from './SidebarShell';
@@ -57,6 +58,7 @@ const Sidebar = ({
     ],
     [
       { moduleKey: 'warehouse', text: 'Warehouse', icon: <Warehouse size={17} strokeWidth={1.6} />, path: '/warehouse' },
+      { moduleKey: 'inwardReceipts', text: 'Inward Receipts', icon: <ClipboardList size={17} strokeWidth={1.6} />, path: '/inward-receipts' },
     ],
     [
       { moduleKey: 'purchaseOrder', text: 'Purchase Order', icon: <ShoppingBag size={17} strokeWidth={1.6} />, path: '/purchase-order' },
@@ -81,7 +83,11 @@ const Sidebar = ({
   // Filter sections and items based on the signed-in user's module permissions
   const sections: SidebarSection[] = rawSections
     .map((group) => ({
-      items: group.filter((item) => canViewModule(item.moduleKey)),
+      items: group.filter((item) =>
+        item.moduleKey === 'qualityControl'
+          ? canViewModule('qualityControl') || canViewModule('qualityApproval')
+          : canViewModule(item.moduleKey)
+      ),
     }))
     .filter((section) => section.items.length > 0);
 

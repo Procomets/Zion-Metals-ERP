@@ -28,8 +28,9 @@ import { Tabs, Tab } from '@mui/material';
 import { Save, Lock, Unlock } from 'lucide-react';
 
 const ProductionWagesPage: React.FC = () => {
-  const { profile } = useAuth();
+  const { profile, canEditModule } = useAuth();
   const isAdmin = profile?.role?.toLowerCase() === 'admin';
+  const canEdit = canEditModule('productionWages');
   const tableRef = React.useRef<ProductionWagesTableRef>(null);
 
   const [startDate, setStartDate] = useState<string>(
@@ -197,7 +198,7 @@ const ProductionWagesPage: React.FC = () => {
                 color="success"
                 startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <Save size={16} />}
                 onClick={handleSave}
-                disabled={saving}
+                disabled={saving || !canEdit}
                 sx={{ textTransform: 'none', fontWeight: 600 }}
               >
                 {saving ? 'Saving...' : 'Save Data'}
@@ -209,7 +210,7 @@ const ProductionWagesPage: React.FC = () => {
                   color="primary"
                   startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <Save size={16} />}
                   onClick={handleSave}
-                  disabled={saving || (loadedRecordLocked && !isAdmin)}
+                  disabled={saving || !canEdit || (loadedRecordLocked && !isAdmin)}
                   sx={{ textTransform: 'none', fontWeight: 600 }}
                 >
                   {saving ? 'Updating...' : 'Update Changes'}
@@ -366,7 +367,7 @@ const ProductionWagesPage: React.FC = () => {
                   endDate={new Date(endDate)}
                   furnaces={furnaces}
                   rate={rate}
-                  readonly={loadedRecordLocked && !isAdmin}
+                  readonly={!canEdit || (loadedRecordLocked && !isAdmin)}
                 />
               </Box>
             </Paper>

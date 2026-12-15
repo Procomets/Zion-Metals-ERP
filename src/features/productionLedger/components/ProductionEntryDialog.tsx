@@ -6,6 +6,7 @@ import {
   CircularProgress,
   IconButton,
   Alert,
+  Snackbar,
 } from '@mui/material';
 import { X } from 'lucide-react';
 import { Timestamp } from 'firebase/firestore';
@@ -75,6 +76,10 @@ const ProductionEntryDialog = ({
   const [stockLoading, setStockLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [stockToast, setStockToast] = useState<{ open: boolean; message: string }>({
+    open: false,
+    message: '',
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -195,6 +200,7 @@ const ProductionEntryDialog = ({
     setAddingTarget(null);
     setQuickAddValue('');
     setError('');
+    setStockToast({ open: false, message: '' });
   }, [editEntry, open, nextProductionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setField = (
@@ -204,6 +210,16 @@ const ProductionEntryDialog = ({
 
   const setMaterialWeight = (materialId: string, val: string) => {
     const weight = val === '' ? 0 : parseFloat(val) || 0;
+    const targetMat = form.materials.find((m) => m.materialId === materialId);
+    if (targetMat && !stockLoading) {
+      const avail = getAvailableStock(targetMat);
+      if (weight - avail > 0.0001) {
+        setStockToast({
+          open: true,
+          message: `${targetMat.materialCode}: Entered quantity (${weight} Kg) exceeds warehouse available stock (${avail} Kg).`,
+        });
+      }
+    }
     setForm((prev) => ({
       ...prev,
       materials: prev.materials.map((m) =>
@@ -229,6 +245,15 @@ const ProductionEntryDialog = ({
       : 0;
     return Number((baseStock + prevUsed).toFixed(2));
   };
+
+  const visibleMaterials = useMemo(() => {
+    if (stockLoading) return [];
+    return form.materials.filter((mat) => {
+      const avail = getAvailableStock(mat);
+      const entered = Number(mat.weightKg) || 0;
+      return avail > 0 || entered > 0;
+    });
+  }, [form.materials, stockMap, stockLoading, editEntry]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const overStockMaterials = useMemo(() => {
     if (stockLoading) return [];
@@ -275,7 +300,9 @@ const ProductionEntryDialog = ({
       const list = overStockMaterials
         .map((o) => `${o.mat.materialCode} (${o.entered} Kg > ${o.avail} Kg available)`)
         .join(', ');
-      return setError(`Insufficient warehouse stock for: ${list}`);
+      const msg = `Insufficient warehouse stock for: ${list}`;
+      setStockToast({ open: true, message: msg });
+      return setError(msg);
     }
 
     const startParts = format24To12Parts(form.shiftStartTime);
@@ -706,21 +733,21 @@ const ProductionEntryDialog = ({
                   Section 2 — Raw Materials Charge (Kg)
                 </h3>
                 <span className="text-xs font-semibold text-slate-500">
-                  {form.materials.length} materials
+                  {stockLoading ? 'Fetching warehouse stock...' : `${visibleMaterials.length} available in warehouse`}
                 </span>
               </div>
 
-              {materialsLoading ? (
+              {materialsLoading || stockLoading ? (
                 <div className="py-6 text-center text-xs text-slate-500">
-                  Loading materials from Master Controller...
+                  Loading available raw materials from Warehouse...
                 </div>
-              ) : form.materials.length === 0 ? (
+              ) : visibleMaterials.length === 0 ? (
                 <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs font-medium text-amber-800">
-                  No active materials found in Master Controller.
+                  No raw materials with available stock in Warehouse.
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                  {form.materials.map((mat) => {
+                  {visibleMaterials.map((mat) => {
                     const avail = getAvailableStock(mat);
                     const entered = Number(mat.weightKg) || 0;
                     const exceeds = !stockLoading && entered - avail > 0.0001;
@@ -914,6 +941,23 @@ const ProductionEntryDialog = ({
           </div>
         </div>
       </form>
+
+      <Snackbar
+        open={stockToast.open}
+        autoHideDuration={4000}
+        onClose={() => setStockToast((p) => ({ ...p, open: false }))}
+        anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+        sx={{ zIndex: 1600 }}
+      >
+        <Alert
+          onClose={() => setStockToast((p) => ({ ...p, open: false }))}
+          severity="error"
+          variant="filled"
+          sx={{ width: '100%', bgcolor: '#DC2626', color: '#FFFFFF', fontWeight: 600 }}
+        >
+          {stockToast.message}
+        </Alert>
+      </Snackbar>
     </Dialog>
   );
 };

@@ -14,6 +14,7 @@ export interface CostMaterialEntry {
 export interface CostLedgerEntry {
   id: string;
   serialNo: number;
+  productionId?: string;
   heatNo: string;
   date: Timestamp;
   alloyType: string;
@@ -53,6 +54,7 @@ export interface CostLedgerEntry {
 
 // ─── Form data (used in dialog) ───────────────────────────────────────────────
 export interface CostLedgerFormData {
+  productionId?: string;
   heatNo: string;
   date: string;           // ISO date string "YYYY-MM-DD"
   alloyType: string;
@@ -62,6 +64,7 @@ export interface CostLedgerFormData {
   goodIngotsKg: number;
   laborCostPerKg: number;       // added (replaces productionCostPerKg in edit mode)
   marginPercentage: number;     // renamed from sellingMarginPercentage
+  soldPricePerKg?: number | null;
   materials: CostMaterialEntry[];
 }
 
