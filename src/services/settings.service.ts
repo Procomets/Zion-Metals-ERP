@@ -1,7 +1,12 @@
 import { doc, onSnapshot, getDoc, updateDoc, setDoc } from 'firebase/firestore';
-import { db } from '../firebase/firebaseConfig';
+import { db, isFirebaseConfigured } from '../firebase/firebaseConfig';
 
-const SETTINGS_DOC = doc(db, 'settings', 'global');
+const getSettingsDoc = () => {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error('Firebase Firestore is not configured.');
+  }
+  return doc(db, 'settings', 'global');
+};
 
 // ── SHA-256 hash helper ──────────────────────────────────────────────────────
 // Lock password is never stored in plaintext. We hash it before storing and
@@ -19,13 +24,17 @@ const hashPassword = async (password: string): Promise<string> => {
 const DEFAULT_LOCK_PASSWORD = 'admin';
 
 export const subscribeToLockStatus = (onUpdate: (locked: boolean) => void) => {
-  return onSnapshot(SETTINGS_DOC, async (docSnap) => {
+  if (!isFirebaseConfigured || !db) {
+    return () => {};
+  }
+  const settingsDoc = getSettingsDoc();
+  return onSnapshot(settingsDoc, async (docSnap) => {
     if (docSnap.exists()) {
       onUpdate(docSnap.data().locked !== false); // default to true if undefined
     } else {
       // Initialize if it doesn't exist — store hash, not plaintext
       const hash = await hashPassword(DEFAULT_LOCK_PASSWORD);
-      setDoc(SETTINGS_DOC, { locked: true, lockPasswordHash: hash }).then(() => {
+      setDoc(settingsDoc, { locked: true, lockPasswordHash: hash }).then(() => {
         onUpdate(true);
       });
     }
@@ -33,7 +42,8 @@ export const subscribeToLockStatus = (onUpdate: (locked: boolean) => void) => {
 };
 
 export const verifyLockPassword = async (password: string): Promise<boolean> => {
-  const docSnap = await getDoc(SETTINGS_DOC);
+  const settingsDoc = getSettingsDoc();
+  const docSnap = await getDoc(settingsDoc);
   const inputHash = await hashPassword(password);
 
   if (docSnap.exists()) {
@@ -48,7 +58,7 @@ export const verifyLockPassword = async (password: string): Promise<boolean> => 
     if (data.lockpassword) {
       const legacyHash = await hashPassword(data.lockpassword);
       // Migrate to hashed storage, removing plaintext
-      await updateDoc(SETTINGS_DOC, {
+      await updateDoc(settingsDoc, {
         lockPasswordHash: legacyHash,
         lockpassword: null, // remove legacy plaintext field
       });
@@ -58,12 +68,12 @@ export const verifyLockPassword = async (password: string): Promise<boolean> => 
 
   // Initialize if it doesn't exist — use default password
   const defaultHash = await hashPassword(DEFAULT_LOCK_PASSWORD);
-  await setDoc(SETTINGS_DOC, { locked: true, lockPasswordHash: defaultHash });
+  await setDoc(settingsDoc, { locked: true, lockPasswordHash: defaultHash });
   return defaultHash === inputHash;
 };
 
 export const toggleLockStatus = async (currentLockedState: boolean): Promise<void> => {
-  await updateDoc(SETTINGS_DOC, {
+  await updateDoc(getSettingsDoc(), {
     locked: !currentLockedState,
   });
 };
@@ -74,7 +84,11 @@ const NOTIFICATION_UNLOCK_PASSWORD = 'ADMIN';
 export const subscribeToNotificationDeleteLock = (
   onUpdate: (locked: boolean) => void,
 ) => {
-  return onSnapshot(SETTINGS_DOC, async (docSnap) => {
+  if (!isFirebaseConfigured || !db) {
+    return () => {};
+  }
+  const settingsDoc = getSettingsDoc();
+  return onSnapshot(settingsDoc, async (docSnap) => {
     if (docSnap.exists()) {
       const data = docSnap.data();
       onUpdate(data.notificationDeleteLocked !== false);
@@ -82,7 +96,7 @@ export const subscribeToNotificationDeleteLock = (
       const defaultHash = await hashPassword(DEFAULT_LOCK_PASSWORD);
       const notifHash = await hashPassword(NOTIFICATION_UNLOCK_PASSWORD);
       await setDoc(
-        SETTINGS_DOC,
+        settingsDoc,
         {
           locked: true,
           lockPasswordHash: defaultHash,
@@ -99,8 +113,9 @@ export const subscribeToNotificationDeleteLock = (
 export const verifyNotificationDeletePassword = async (
   password: string,
 ): Promise<boolean> => {
+  const settingsDoc = getSettingsDoc();
   const inputHash = await hashPassword(password);
-  const docSnap = await getDoc(SETTINGS_DOC);
+  const docSnap = await getDoc(settingsDoc);
 
   if (docSnap.exists()) {
     const data = docSnap.data();
@@ -109,7 +124,7 @@ export const verifyNotificationDeletePassword = async (
     }
     const notifHash = await hashPassword(NOTIFICATION_UNLOCK_PASSWORD);
     await setDoc(
-      SETTINGS_DOC,
+      settingsDoc,
       { notificationDeleteLockPasswordHash: notifHash },
       { merge: true },
     );
@@ -118,7 +133,7 @@ export const verifyNotificationDeletePassword = async (
 
   const notifHash = await hashPassword(NOTIFICATION_UNLOCK_PASSWORD);
   await setDoc(
-    SETTINGS_DOC,
+    settingsDoc,
     {
       notificationDeleteLocked: true,
       notificationDeleteLockPasswordHash: notifHash,
@@ -130,7 +145,7 @@ export const verifyNotificationDeletePassword = async (
 
 export const setNotificationDeleteLock = async (locked: boolean): Promise<void> => {
   await setDoc(
-    SETTINGS_DOC,
+    getSettingsDoc(),
     { notificationDeleteLocked: locked },
     { merge: true },
   );

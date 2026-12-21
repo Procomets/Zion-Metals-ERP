@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import heroFactoryImg from '../features/landing/assets/hero-factory.png';
+import zionLogo from '../assets/zion-metals-logo.png';
 import '../pages/AuthPages.css';
 
 interface AuthSplitLayoutProps {
@@ -40,6 +41,7 @@ export const AuthSplitLayout = ({ title, children }: AuthSplitLayoutProps) => {
         </Link>
 
         <div className="zm-auth-card">
+          <img src={zionLogo} alt="Zion Metals" className="zm-auth-logo" />
           <h1 className="zm-auth-title">{title}</h1>
           {children}
         </div>

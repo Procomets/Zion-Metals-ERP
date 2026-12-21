@@ -10,7 +10,12 @@ import {
   updateProfile,
 } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { auth, db } from '../firebase/firebaseConfig';
+import {
+  auth,
+  db,
+  isFirebaseConfigured,
+  missingFirebaseEnvKeys,
+} from '../firebase/firebaseConfig';
 import {
   ERP_MODULES,
   countAccessibleModules,
@@ -47,6 +52,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
+    if (!isFirebaseConfigured || !auth || !db) {
+      setUser(null);
+      setProfile(null);
+      setLoading(false);
+      return;
+    }
+
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
         try {
@@ -86,7 +98,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => unsubscribe();
   }, []);
 
+  const ensureFirebaseReady = () => {
+    if (!isFirebaseConfigured || !auth || !db) {
+      throw new Error(
+        `Firebase is not configured. Missing ${missingFirebaseEnvKeys.join(', ')} in Zion-Metals-ERP/.env.local.`
+      );
+    }
+  };
+
   const login = async (email: string, password: string) => {
+    ensureFirebaseReady();
     const userCredential = await signInWithEmailAndPassword(auth, email, password);
     const uid = userCredential.user.uid;
 
@@ -118,6 +139,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const loginAsAccountsManager = async (email: string, password: string) => {
+    ensureFirebaseReady();
     const userCredential = await signInWithEmailAndPassword(auth, email, password);
     const uid = userCredential.user.uid;
 
@@ -136,6 +158,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const loginAsProductionManager = async (email: string, password: string) => {
+    ensureFirebaseReady();
     const userCredential = await signInWithEmailAndPassword(auth, email, password);
     const uid = userCredential.user.uid;
 
@@ -154,6 +177,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const register = async (email: string, password: string, name: string, role: string) => {
+    ensureFirebaseReady();
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
     if (userCredential.user) {
       const u = userCredential.user;
@@ -176,6 +200,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const logout = async () => {
+    if (!isFirebaseConfigured || !auth) return;
     await signOut(auth);
   };
 

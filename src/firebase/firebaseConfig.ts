@@ -1,7 +1,7 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
+import { initializeApp, type FirebaseApp } from 'firebase/app';
+import { getAuth, type Auth } from 'firebase/auth';
+import { getFirestore, type Firestore } from 'firebase/firestore';
+import { getStorage, type FirebaseStorage } from 'firebase/storage';
 
 // Strip accidental quotes or whitespace from Vercel / CI environment variables
 const cleanEnv = (value: unknown): string | undefined => {
@@ -28,23 +28,34 @@ const requiredEnvMap: Record<string, string | undefined> = {
   VITE_FIREBASE_APP_ID: firebaseConfig.appId,
 };
 
-const missingKeys = Object.entries(requiredEnvMap)
+export const missingFirebaseEnvKeys = Object.entries(requiredEnvMap)
   .filter(([, val]) => !val)
   .map(([key]) => key);
 
-if (missingKeys.length > 0) {
+export const isFirebaseConfigured = missingFirebaseEnvKeys.length === 0;
+
+if (!isFirebaseConfigured) {
   console.error(
-    `[Firebase] Missing required Vite environment variables: ${missingKeys.join(', ')}. Add them in Vercel Project Settings -> Environment Variables and trigger a fresh deployment.`
+    `[Firebase] Missing required Vite environment variables: ${missingFirebaseEnvKeys.join(', ')}. Copy .env.example to .env.local (local) or add them in Vercel Project Settings -> Environment Variables.`
   );
 }
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
+// Initialize Firebase only when required configuration is present so public pages still render
+let app: FirebaseApp | null = null;
+let authInstance: Auth | null = null;
+let dbInstance: Firestore | null = null;
+let storageInstance: FirebaseStorage | null = null;
 
-// Initialize services
-export const auth = getAuth(app);
-export const db = getFirestore(app);
-export const storage = getStorage(app);
+if (isFirebaseConfigured) {
+  app = initializeApp(firebaseConfig);
+  authInstance = getAuth(app);
+  dbInstance = getFirestore(app);
+  storageInstance = getStorage(app);
+}
+
+export const auth = authInstance as Auth;
+export const db = dbInstance as Firestore;
+export const storage = storageInstance as FirebaseStorage;
 
 export { firebaseConfig };
 export default app;

@@ -6,44 +6,70 @@
   backdrop-filter: blur(10px);
 }
 
+.zm-navbar--embedded {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: min(74%, 1040px);
+  z-index: 6;
+  background-color: #ffffff;
+  backdrop-filter: none;
+  border-bottom-right-radius: 28px;
+}
+
+.zm-navbar--embedded::before,
+.zm-navbar--embedded::after {
+  content: '';
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  pointer-events: none;
+}
+
+/* Smooth concave scoop under the left end of the navbar bar */
+.zm-navbar--embedded::before {
+  left: 0;
+  bottom: -28px;
+  background: radial-gradient(circle at 100% 100%, transparent 27.5px, #ffffff 28px);
+}
+
+/* Smooth concave scoop transitioning from navbar right edge into top of hero */
+.zm-navbar--embedded::after {
+  top: 0;
+  right: -28px;
+  background: radial-gradient(circle at 100% 100%, transparent 27.5px, #ffffff 28px);
+}
+
 .zm-navbar__inner {
-  height: 70px;
+  height: 74px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
 }
 
+.zm-navbar__inner--embedded {
+  height: 74px;
+  padding: 0 36px 0 clamp(32px, 4.5vw, 68px);
+  justify-content: space-between;
+  gap: 28px;
+}
+
+.zm-navbar__actions--embedded .zm-navbar__cta {
+  display: none;
+}
+
 .zm-navbar__brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  flex-shrink: 0;
 }
 
-.zm-navbar__logo-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.zm-navbar__wordmark {
-  display: flex;
-  flex-direction: column;
-  line-height: 0.95;
-}
-
-.zm-navbar__title {
-  font-size: 1.05rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: var(--zm-ink);
-}
-
-.zm-navbar__subtitle {
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  color: var(--zm-sky-dark);
+.zm-navbar__logo-img {
+  height: 52px;
+  width: auto;
+  object-fit: contain;
+  display: block;
 }
 
 .zm-navbar__links {
@@ -106,7 +132,38 @@
   display: none;
 }
 
+@keyframes zmMobileMenuClipReveal {
+  0% {
+    clip-path: inset(0 0 100% 0);
+    opacity: 0;
+  }
+  100% {
+    clip-path: inset(0 0 0% 0);
+    opacity: 1;
+  }
+}
+
 @media (max-width: 860px) {
+  .zm-navbar--embedded {
+    position: relative;
+    width: 100%;
+    border-bottom-right-radius: 0;
+  }
+
+  .zm-navbar--embedded::before,
+  .zm-navbar--embedded::after {
+    display: none;
+  }
+
+  .zm-navbar__inner--embedded {
+    padding: 0 16px 0 24px;
+    height: 68px;
+  }
+
+  .zm-navbar__logo-img {
+    height: 44px;
+  }
+
   .zm-navbar__links,
   .zm-navbar__actions .zm-navbar__cta {
     display: none;
@@ -123,6 +180,7 @@
     padding: 12px 20px 20px;
     background-color: #ffffff;
     border-top: 1px solid var(--zm-border);
+    animation: zmMobileMenuClipReveal 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .zm-navbar__mobile-link {

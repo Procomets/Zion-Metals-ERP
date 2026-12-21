@@ -123,3 +123,49 @@
     padding: 0 16px;
   }
 }
+
+/* ── Navbar Section & Route Clip-Reveal Transitions ─────── */
+@keyframes zmPageClipReveal {
+  0% {
+    clip-path: inset(0 0 100% 0);
+    opacity: 0.35;
+    transform: translateY(14px);
+  }
+  100% {
+    clip-path: inset(0 0 0% 0);
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes zmSectionClipReveal {
+  0% {
+    clip-path: polygon(0 0, 100% 0, 100% 0, 0 0);
+    opacity: 0.25;
+    transform: translateY(24px) scale(0.985);
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.zm-page-clip-reveal {
+  animation: zmPageClipReveal 0.62s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.zm-section-clip-reveal {
+  animation: zmSectionClipReveal 0.78s cubic-bezier(0.22, 1, 0.36, 1) 0.1s backwards;
+  transform-origin: top center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zm-page-clip-reveal,
+  .zm-section-clip-reveal {
+    animation: none;
+  }
+}
