@@ -1,5 +1,7 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, Plus, Search, X } from 'lucide-react';
+import Navbar from '../../components/Navbar/Navbar';
 import { alloys } from '../../data/alloys';
 import './Catalogue.css';
 
@@ -9,52 +11,45 @@ const CATEGORIES = [
   'Gravity Casting Alloys',
   'Automotive Alloys',
   'Engineering Alloys',
-  'Customized Alloys'
+  'Customized Alloys',
 ];
 
 export default function Catalogue() {
   const location = useLocation();
   const [searchTerm, setSearchTerm] = useState('');
-  
+  const [selectedAlloy, setSelectedAlloy] = useState(null);
+
   const initialCategory = location.state?.category || 'All';
   const [activeCategory, setActiveCategory] = useState(initialCategory);
 
-  // Sync category if navigated from footer while already on the page
   useEffect(() => {
     if (location.state?.category) {
       setActiveCategory(location.state.category);
     }
   }, [location.state?.category]);
 
-  // Scroll to top on mount or location change
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [location]);
+  }, [location.pathname]);
 
-  // Filter logic
   const filteredAlloys = useMemo(() => {
-    return alloys.filter(alloy => {
-      // Basic text search across multiple fields
+    return alloys.filter((alloy) => {
       const searchLower = searchTerm.toLowerCase();
-      const matchesSearch = 
+      const matchesSearch =
         alloy.name.toLowerCase().includes(searchLower) ||
         alloy.badge.toLowerCase().includes(searchLower) ||
         alloy.description.toLowerCase().includes(searchLower) ||
-        alloy.properties.some(p => p.toLowerCase().includes(searchLower)) ||
-        alloy.applications.some(a => a.toLowerCase().includes(searchLower));
+        alloy.properties.some((p) => p.toLowerCase().includes(searchLower)) ||
+        alloy.applications.some((a) => a.toLowerCase().includes(searchLower));
 
-      // Category matching
-      // Note: The existing alloys.js doesn't have explicit "Die Casting Alloys" categories, 
-      // it has "badge" or we can search within applications/description.
-      // We will map the active category to simple keyword checks if it's not "All".
       let matchesCategory = true;
       if (activeCategory !== 'All') {
         const catLower = activeCategory.toLowerCase().replace(' alloys', '');
-        matchesCategory = 
+        matchesCategory =
           alloy.badge.toLowerCase().includes(catLower) ||
           alloy.description.toLowerCase().includes(catLower) ||
-          alloy.applications.some(a => a.toLowerCase().includes(catLower)) ||
-          alloy.properties.some(p => p.toLowerCase().includes(catLower));
+          alloy.applications.some((a) => a.toLowerCase().includes(catLower)) ||
+          alloy.properties.some((p) => p.toLowerCase().includes(catLower));
       }
 
       return matchesSearch && matchesCategory;
@@ -62,90 +57,189 @@ export default function Catalogue() {
   }, [searchTerm, activeCategory]);
 
   return (
-    <div className="sjmw-catalogue-page">
-      <div className="sjmw-catalogue__container">
-        
-        {/* Navigation & Header */}
-        <nav className="sjmw-catalogue__nav">
-          <Link to="/#products" className="sjmw-catalogue__back-link">
-            <span aria-hidden="true">←</span> Back to Products
-          </Link>
-        </nav>
+    <div className="zm-catalogue-page">
+      <Navbar />
 
-        <header className="sjmw-catalogue__header">
-          <h1 className="sjmw-catalogue__title">OUR ALLOY CATALOGUE</h1>
-          <p className="sjmw-catalogue__subtitle">
-            Explore our complete range of aluminium alloys for die casting, engineering, automotive and industrial applications.
-          </p>
-        </header>
+      <main className="zm-catalogue__main">
+        {/* ── Header Band ── */}
+        <section className="zm-catalogue-hero" aria-labelledby="catalogue-heading">
+          <div className="zm-container">
+            <div className="zm-catalogue__nav-row">
+              <Link to="/#solutions" className="zm-catalogue__back-link">
+                <ArrowLeft size={14} />
+                <span>Back to Solutions</span>
+              </Link>
+              <span className="zm-catalogue__count">
+                {filteredAlloys.length} OF {alloys.length} GRADES
+              </span>
+            </div>
 
-        {/* Controls: Search and Filters */}
-        <div className="sjmw-catalogue__controls">
-          <div className="sjmw-catalogue__search-wrapper">
-            <svg className="sjmw-search-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-            <input 
-              type="text" 
-              className="sjmw-catalogue__search" 
-              placeholder="Search by alloy code, application, or property..." 
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+            <div className="zm-catalogue-hero__grid">
+              <h1 id="catalogue-heading" className="zm-catalogue__title">
+                ALLOY <span className="zm-catalogue__accent">CATALOGUE</span>
+              </h1>
+              <p className="zm-catalogue__subtitle">
+                Precision-smelted aluminium alloys for die casting, automotive, marine, and heavy
+                engineering applications — OES spectrometer verified on every heat.
+              </p>
+            </div>
           </div>
+        </section>
 
-          <div className="sjmw-catalogue__filters">
-            {CATEGORIES.map(cat => (
-              <button 
-                key={cat}
-                className={`sjmw-filter-pill ${activeCategory === cat ? 'is-active' : ''}`}
-                onClick={() => setActiveCategory(cat)}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-        </div>
+        {/* ── Filter & Grid Band ── */}
+        <section className="zm-catalogue-body">
+          <div className="zm-container">
+            <div className="zm-catalogue__controls">
+              <div className="zm-catalogue__search-wrapper">
+                <Search size={17} className="zm-search-icon" aria-hidden="true" />
+                <input
+                  type="text"
+                  className="zm-catalogue__search"
+                  placeholder="Search by alloy code, application, or property..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
 
-        {/* Grid Results */}
-        <div className="sjmw-catalogue__grid">
-          {filteredAlloys.length > 0 ? (
-            filteredAlloys.map((alloy, index) => (
-              <div 
-                key={alloy.id} 
-                className="sjmw-alloy-card animate-fade-up"
-                style={{ animationDelay: `${index * 0.05}s` }}
-              >
-                <div className="sjmw-alloy-card__header">
-                  <span className="sjmw-alloy-card__badge">{alloy.badge}</span>
-                  <h3 className="sjmw-alloy-card__name">{alloy.name}</h3>
-                </div>
-                
-                <div className="sjmw-alloy-card__body">
-                  <p className="sjmw-alloy-card__desc">{alloy.description}</p>
-                  
-                  <div className="sjmw-alloy-card__section">
-                    <span className="sjmw-section-title">Applications</span>
-                    <p className="sjmw-section-text">{alloy.applications.slice(0, 3).join(', ')}</p>
-                  </div>
-                </div>
+              <div className="zm-catalogue__filters" role="tablist" aria-label="Alloy categories">
+                {CATEGORIES.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    className={`zm-filter-pill ${activeCategory === cat ? 'is-active' : ''}`}
+                    onClick={() => setActiveCategory(cat)}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-                <div className="sjmw-alloy-card__footer">
-                  <button className="sjmw-alloy-card__cta" onClick={() => alert(`Showing details for ${alloy.fullTitle}:\n\nComposition: ${alloy.composition}\nStandard: ${alloy.standard}\n\nProperties:\n- ${alloy.properties.join('\n- ')}`)}>
-                    View Details <span aria-hidden="true">→</span>
+            <div className="zm-catalogue__grid">
+              {filteredAlloys.length > 0 ? (
+                filteredAlloys.map((alloy, index) => (
+                  <article key={alloy.id} className="zm-alloy-card">
+                    <div className="zm-alloy-card__top">
+                      <span className="zm-alloy-card__num">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <div className="zm-alloy-card__top-right">
+                        <span className="zm-alloy-card__badge">{alloy.badge}</span>
+                        <Plus size={13} className="zm-alloy-card__plus" />
+                      </div>
+                    </div>
+
+                    <div className="zm-alloy-card__header">
+                      <h2 className="zm-alloy-card__name">{alloy.name}</h2>
+                      <p className="zm-alloy-card__desc">{alloy.description}</p>
+                    </div>
+
+                    <div className="zm-alloy-card__spec-bar">
+                      <div>
+                        <span>COMPOSITION</span>
+                        <strong>{alloy.composition}</strong>
+                      </div>
+                      <div>
+                        <span>STANDARD</span>
+                        <strong>{alloy.standard}</strong>
+                      </div>
+                    </div>
+
+                    <div className="zm-alloy-card__body">
+                      <span className="zm-section-title">APPLICATIONS</span>
+                      <p className="zm-section-text">{alloy.applications.slice(0, 3).join(' · ')}</p>
+                    </div>
+
+                    <div className="zm-alloy-card__footer">
+                      <button
+                        type="button"
+                        className="zm-alloy-card__cta"
+                        onClick={() => setSelectedAlloy(alloy)}
+                      >
+                        <span>View Specifications</span>
+                        <span className="zm-alloy-card__arrow" aria-hidden="true">
+                          <ArrowRight size={14} />
+                        </span>
+                      </button>
+                    </div>
+                  </article>
+                ))
+              ) : (
+                <div className="zm-catalogue__empty">
+                  <p>No alloys found matching your search criteria.</p>
+                  <button
+                    type="button"
+                    className="zm-reset-btn"
+                    onClick={() => {
+                      setSearchTerm('');
+                      setActiveCategory('All');
+                    }}
+                  >
+                    Reset Filters
                   </button>
                 </div>
+              )}
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* ── Architectural Specification Modal ── */}
+      {selectedAlloy && (
+        <div
+          className="zm-cat-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="zm-alloy-modal-title"
+          onClick={() => setSelectedAlloy(null)}
+        >
+          <div className="zm-cat-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="zm-cat-modal__head">
+              <div>
+                <span className="zm-alloy-card__badge">{selectedAlloy.badge}</span>
+                <h2 id="zm-alloy-modal-title">{selectedAlloy.fullTitle}</h2>
               </div>
-            ))
-          ) : (
-            <div className="sjmw-catalogue__empty">
-              <p>No alloys found matching your search criteria.</p>
-              <button className="sjmw-reset-btn" onClick={() => {setSearchTerm(''); setActiveCategory('All');}}>
-                Reset Filters
+              <button
+                type="button"
+                className="zm-cat-modal__close"
+                aria-label="Close specifications"
+                onClick={() => setSelectedAlloy(null)}
+              >
+                <X size={18} />
               </button>
             </div>
-          )}
-        </div>
 
-      </div>
+            <div className="zm-cat-modal__specs">
+              <div>
+                <span>COMPOSITION</span>
+                <strong>{selectedAlloy.composition}</strong>
+              </div>
+              <div>
+                <span>STANDARD</span>
+                <strong>{selectedAlloy.standard}</strong>
+              </div>
+            </div>
+
+            <div className="zm-cat-modal__section">
+              <h3>KEY PROPERTIES</h3>
+              <ul>
+                {selectedAlloy.properties.map((prop) => (
+                  <li key={prop}>{prop}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="zm-cat-modal__section">
+              <h3>INDUSTRIAL APPLICATIONS</h3>
+              <ul>
+                {selectedAlloy.applications.map((app) => (
+                  <li key={app}>{app}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

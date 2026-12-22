@@ -136,9 +136,32 @@
     padding: 44px 0 16px;
   }
 
+  .zm-footer .zm-container {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+
+  .zm-footer__brand-col {
+    align-items: center;
+    text-align: center;
+  }
+
+  .zm-footer__tagline {
+    max-width: 340px;
+  }
+
+  .zm-footer__col {
+    text-align: center;
+  }
+
+  .zm-footer__col ul {
+    align-items: center;
+  }
+
   .zm-footer__meta {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
+    text-align: center;
     gap: 6px;
   }
 }

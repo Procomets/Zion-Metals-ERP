@@ -1,10 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Plus } from 'lucide-react';
+import { motion, useScroll, useTransform } from 'framer-motion';
 import Navbar from '../components/Navbar/Navbar';
-import heroMoltenImg from '../assets/hero-molten-pour.jpg';
-import alloyCraneImg from '../assets/alloy-crane-bundle.jpg';
-import roboticArmImg from '../assets/robotic-foundry-arm.jpg';
+import heroFoundryBg from '../assets/hero-foundry-bg.jpg';
+import heroParallaxFg from '../assets/hero-parallax-fg.png';
 import factoryBuildingImg from '../assets/SRI JYOTHI FACT.png';
 import factoryFloorImg from '../assets/Third image.png';
 import heroFactoryImg from '../assets/hero-factory.png';
@@ -19,32 +19,32 @@ import './Home.css';
 const SOLUTION_ROWS = [
   {
     num: '01',
-    title: 'Die Casting Alloys',
-    grades: 'ADC12 · LM24 · A380',
+    title: 'Alloy Manufacturing',
+    desc: 'High-purity ADC12, LM6, LM24 & A356 aluminium alloy ingots.',
     image: dieCastBundleImg,
     category: 'Die Casting Alloys',
   },
   {
     num: '02',
-    title: 'Gravity & Marine Alloys',
-    grades: 'LM6 · LM25 · A356',
+    title: 'Raw Material Supply',
+    desc: 'Graded aluminium scrap, silicon, copper & foundry fluxes.',
     image: ingotProductImg,
     category: 'Gravity Casting Alloys',
   },
   {
     num: '03',
-    title: 'Custom Alloy Smelting',
-    grades: 'Custom Heat · OES Verified',
+    title: 'Custom Smelting',
+    desc: 'Bespoke furnace formulations verified by OES spectrometry.',
     image: manufacturingImg,
     category: 'Customized Alloys',
   },
 ];
 
 const PROGRESS_METRICS = [
-  { value: '5000+', label: 'Tons Manufactured', accent: 'sky' },
-  { value: '25+', label: 'Alloy Grades', accent: 'cyan' },
-  { value: '150+', label: 'Industrial Clients', accent: 'indigo' },
-  { value: '99.4%', label: 'Spectro Accuracy', accent: 'featured' },
+  { value: '5000+', label: 'Tons Manufactured' },
+  { value: '25+', label: 'Alloy Grades' },
+  { value: '99.4%', label: 'Spectro Accuracy' },
+  { value: '36+', label: 'Years of Experience' },
 ];
 
 const PROCESS_STEPS = [
@@ -95,6 +95,20 @@ const TECH_CARDS = [
 
 export default function Home() {
   const location = useLocation();
+  const heroRef = useRef(null);
+
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start'],
+  });
+
+  // Multi-plane scroll parallax transforms
+  const bgY = useTransform(scrollYProgress, [0, 1], ['0%', '22%']);
+  const bgScale = useTransform(scrollYProgress, [0, 1], [1.03, 1.12]);
+  const textY = useTransform(scrollYProgress, [0, 1], ['0%', '52%']);
+  const textOpacity = useTransform(scrollYProgress, [0, 0.75], [1, 0.2]);
+  const fgY = useTransform(scrollYProgress, [0, 1], ['0%', '-10%']);
+  const fgScale = useTransform(scrollYProgress, [0, 1], [1, 1.06]);
 
   useEffect(() => {
     if (location.hash) {
@@ -110,356 +124,343 @@ export default function Home() {
   return (
     <div className="zm-home">
       <main>
-        {/* ── 1. Hero Banner Card (Full-Screen Viewport with Integrated Notched Navbar) ── */}
-        <section id="home" className="zm-hero">
-          <div className="zm-hero__frame">
-            <div className="zm-hero__card">
-              <Navbar embedded />
+        {/* ── 1. Full-Bleed Static Layered Hero with Opening & Scroll Parallax ── */}
+        <section id="home" ref={heroRef} className="zm-hero">
+          <Navbar embedded />
 
-              <Link to="/login" className="zm-hero__erp-pill">
-                Staff Login
-                <ArrowUpRight size={14} />
-              </Link>
+          {/* Layer 1: Background Foundry Image (slowest scroll parallax) */}
+          <motion.div
+            className="zm-hero__bg-wrap"
+            style={{ y: bgY, scale: bgScale }}
+            initial={{ opacity: 0.2, scale: 1.15 }}
+            animate={{ opacity: 1, scale: 1.03 }}
+            transition={{ duration: 1.25, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <img
+              src={heroFoundryBg}
+              alt="Zion Metals industrial foundry bay and molten furnace operations"
+              className="zm-hero__bg"
+            />
+          </motion.div>
 
-              <img
-                src={heroMoltenImg}
-                alt="Molten aluminium alloy pouring into ingot moulds at Zion Metals"
-                className="zm-hero__bg"
-              />
-              <div className="zm-hero__overlay" />
+          <div className="zm-hero__overlay" aria-hidden="true" />
 
-              {/* Giant Display Typography (overlapped by molten pour foreground) */}
-              <div className="zm-hero__display" aria-hidden="true">
-                <span className="zm-hero__display-top">ZION</span>
-                <span className="zm-hero__display-bottom">METALS</span>
-              </div>
-
-              {/* Foreground molten pour layer overlapping the giant text */}
-              <img
-                src={heroMoltenImg}
-                alt=""
+          {/* Layer 2: Bold Mid-Ground Lockup ("ZION METALS" + 2-Line SEO Description) */}
+          <motion.div
+            className="zm-hero__display"
+            style={{ y: textY, opacity: textOpacity }}
+          >
+            <div className="zm-hero__display-inner">
+              <h1 className="zm-hero__display-line">
+                <motion.span
+                  className="zm-hero__display-zion"
+                  initial={{ opacity: 0, y: 34 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.8, delay: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  ZION
+                </motion.span>{' '}
+                <motion.span
+                  className="zm-hero__display-metals"
+                  initial={{ opacity: 0, y: 34 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.8, delay: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  METALS
+                </motion.span>
+              </h1>
+              <motion.span
+                className="zm-hero__accent-bar"
                 aria-hidden="true"
-                className="zm-hero__fg-overlap"
+                initial={{ scaleX: 0, opacity: 0 }}
+                animate={{ scaleX: 1, opacity: 1 }}
+                transition={{ duration: 0.7, delay: 0.52, ease: [0.16, 1, 0.3, 1] }}
               />
+              <motion.p
+                className="zm-hero__display-sentence"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.8, delay: 0.56, ease: [0.16, 1, 0.3, 1] }}
+              >
+                An ISO-driven aluminium alloy manufacturing company &amp; certified raw material supplier since 1988,
+                <br className="zm-hero__sentence-break" />
+                delivering OES spectrometer-verified ADC12, LM6, LM24 &amp; A356 ingots alongside graded foundry metals.
+              </motion.p>
+            </div>
+          </motion.div>
 
-              <div className="zm-hero__content zm-hero__content--split">
-                <div className="zm-hero__left-col">
-                  <p className="zm-hero__editorial">
-                    WHERE
-                    <br />
-                    METALLURGY MEETS
-                    <br />
-                    PRECISION
-                  </p>
-                  <Link to="/products/catalogue" className="zm-hero__white-cta">
-                    Explore Alloys
-                    <ArrowUpRight size={15} />
-                  </Link>
-                  <p className="zm-hero__micro">
-                    HIGH-PURITY ALUMINIUM &amp; NON-FERROUS ALLOY INGOTS
-                    <br />
-                    SPECTROMETER VERIFIED AT EVERY FURNACE HEAT
-                  </p>
-                </div>
+          {/* Layer 3: Foreground Ingot Pyramid Cutout in front of text */}
+          <motion.div
+            className="zm-hero__fg-wrap"
+            style={{ y: fgY, scale: fgScale }}
+            aria-hidden="true"
+            initial={{ opacity: 0, y: 110, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 1.15, delay: 0.35, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <img
+              src={heroParallaxFg}
+              alt="Precision cast aluminium alloy ingot stack"
+              className="zm-hero__fg-cutout"
+            />
+          </motion.div>
 
-                <div className="zm-hero__stat-card">
-                  <span className="zm-hero__stat-num">+150</span>
-                  <span className="zm-hero__stat-desc">
-                    Foundries &amp; industrial OEMs supplied with certified alloy chemistry.
-                  </span>
-                </div>
+          {/* Subtle bottom scrim to ground hero into dark lower band */}
+          <div className="zm-hero__bottom-scrim" aria-hidden="true" />
+
+          {/* Cinematic Opening Shutter & Ember Reveal on Page Load */}
+          <motion.div
+            className="zm-hero__shutter zm-hero__shutter--top"
+            aria-hidden="true"
+            initial={{ y: '0%' }}
+            animate={{ y: '-105%' }}
+            transition={{ duration: 0.85, delay: 0.08, ease: [0.76, 0, 0.24, 1] }}
+          />
+          <motion.div
+            className="zm-hero__shutter zm-hero__shutter--bottom"
+            aria-hidden="true"
+            initial={{ y: '0%' }}
+            animate={{ y: '105%' }}
+            transition={{ duration: 0.85, delay: 0.08, ease: [0.76, 0, 0.24, 1] }}
+          />
+          <motion.div
+            className="zm-hero__shutter-line"
+            aria-hidden="true"
+            initial={{ scaleX: 0, opacity: 1 }}
+            animate={{ scaleX: 1, opacity: 0 }}
+            transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
+          />
+        </section>
+
+        {/* ── 2. Dark Architectural Precision Band (/ 02 · OUR FOCUS) ── */}
+        <section className="zm-arch-focus" aria-labelledby="zm-focus-heading">
+          <div className="zm-arch-focus__grid">
+            <div className="zm-arch-focus__stage">
+              <img
+                src={heroFactoryImg}
+                alt="Zion Metals rotary smelting and ingot casting line"
+                className="zm-arch-focus__bg"
+              />
+              <div className="zm-arch-focus__scrim" aria-hidden="true" />
+              <div className="zm-arch-crosshair zm-arch-crosshair--stage" aria-hidden="true">
+                <Plus size={14} />
               </div>
+
+              <div className="zm-arch-focus__content">
+                <h2 id="zm-focus-heading" className="zm-arch-focus__title">
+                  PRECISION
+                  <br />
+                  IN EVERY
+                  <br />
+                  DETAIL
+                </h2>
+                <p className="zm-arch-focus__copy">
+                  Controlled furnace smelting.
+                  <br />
+                  OES chemical accuracy.
+                  <br />
+                  Certified industrial delivery.
+                </p>
+                <a href="#how-we-work" className="zm-arch-focus__link">
+                  <span>Our approach</span>
+                  <ArrowRight size={14} />
+                </a>
+              </div>
+            </div>
+
+            <div className="zm-arch-focus__metrics">
+              {PROGRESS_METRICS.map((m) => (
+                <div key={m.label} className="zm-arch-metric-row">
+                  <div>
+                    <span className="zm-arch-metric-val">{m.value}</span>
+                    <span className="zm-arch-metric-lbl">{m.label}</span>
+                  </div>
+                  <span className="zm-arch-metric-dash" aria-hidden="true" />
+                </div>
+              ))}
             </div>
           </div>
         </section>
 
-        {/* ── 2. Numbered Alloy Solutions ──────────────────────── */}
-        <section id="solutions" className="zm-section zm-solutions-section">
-          <div className="zm-container zm-solutions__grid">
-            <div className="zm-solutions__list">
+        {/* ── 3. Light Architectural Solutions Grid (/ 03 · SOLUTIONS) ── */}
+        <section id="solutions" className="zm-arch-solutions" aria-labelledby="zm-solutions-heading">
+          <div className="zm-container zm-arch-solutions__grid">
+            <div className="zm-arch-solutions__intro">
+              <h2 id="zm-solutions-heading" className="zm-arch-title">
+                SOLUTIONS
+                <br />
+                FOR FOUNDRY
+                <br />
+                EXCELLENCE
+              </h2>
+              <p className="zm-arch-copy">
+                From raw scrap grading to precision-smelted aluminium ingots, we deliver reliable
+                metallurgical supply across automotive, marine, and engineering foundries.
+              </p>
+              <Link to="/products/catalogue" className="zm-arch-outline-btn">
+                <span>View all solutions</span>
+                <ArrowUpRight size={14} />
+              </Link>
+            </div>
+
+            <div className="zm-arch-cards">
               {SOLUTION_ROWS.map((row) => (
                 <Link
                   key={row.num}
                   to="/products/catalogue"
                   state={{ category: row.category }}
-                  className="zm-solutions__row"
+                  className="zm-arch-card"
                 >
-                  <div className="zm-solutions__thumb">
+                  <div className="zm-arch-card__top">
+                    <span className="zm-arch-card__num">{row.num}</span>
+                    <Plus size={14} className="zm-arch-card__plus" />
+                  </div>
+                  <div className="zm-arch-card__text">
+                    <h3>{row.title}</h3>
+                    <p>{row.desc}</p>
+                    <span className="zm-arch-card__circle" aria-hidden="true">
+                      <ArrowRight size={14} />
+                    </span>
+                  </div>
+                  <div className="zm-arch-card__media">
                     <img src={row.image} alt={row.title} />
                   </div>
-                  <div className="zm-solutions__meta">
-                    <div className="zm-solutions__head-line">
-                      <span className="zm-solutions__num">{row.num}</span>
-                      <span className="zm-solutions__grades">{row.grades}</span>
-                    </div>
-                    <span className="zm-solutions__name">{row.title}</span>
-                  </div>
-                  <span className="zm-solutions__arrow-btn" aria-hidden="true">
-                    <ArrowUpRight size={17} />
-                  </span>
                 </Link>
               ))}
             </div>
-
-            <div className="zm-solutions__right">
-              <h2 className="zm-heading">
-                Alloy Solutions
-                <br />
-                For Industries to Solve Any{' '}
-                <span className="zm-text-sky">Casting Needs</span>
-              </h2>
-              <p className="zm-copy">
-                Foundry reliability starts with clean metallurgy. Zion Metals supplies ADC12, LM6,
-                LM4, LM24, LM25, and custom-formulated aluminium ingots with guaranteed element
-                consistency across every heat.
-              </p>
-
-              <div className="zm-solutions__preview">
-                <img
-                  src={factoryFloorImg}
-                  alt="Zion Metals smelting floor and ingot casting lines"
-                />
-                <div className="zm-solutions__preview-overlay">
-                  <span>36+ Years · ISO Certified Foundry</span>
-                  <Link to="/products/catalogue" className="zm-sky-btn">
-                    More Info
-                    <ArrowUpRight size={14} />
-                  </Link>
-                </div>
-              </div>
-            </div>
           </div>
         </section>
 
-        {/* ── 3. Progress & Supply Network ─────────────────────── */}
-        <section className="zm-section zm-section--compact">
-          <div className="zm-container">
-            <div className="zm-progress-card">
+        {/* ── 4. Chamfered Impact & Process Grid (/ 04 · HOW WE WORK) ── */}
+        <section id="how-we-work" className="zm-arch-impact" aria-labelledby="zm-impact-heading">
+          <div className="zm-arch-impact__top-grid">
+            <div className="zm-arch-impact__photo-col">
               <img
-                src={heroFactoryImg}
-                alt=""
-                aria-hidden="true"
-                className="zm-progress-card__bg"
+                src={factoryFloorImg}
+                alt="Zion Metals casting floor and foundry bays"
+                className="zm-arch-impact__photo"
               />
-              <div className="zm-progress-card__overlay" aria-hidden="true" />
+              <div className="zm-arch-impact__photo-scrim" aria-hidden="true" />
+              <div className="zm-arch-impact__photo-caption">
+                BUILT
+                <br />
+                FOR A MORE
+                <br />
+                CAPABLE
+                <br />
+                FOUNDRY
+              </div>
+              <div className="zm-arch-impact__diagonal-cut" aria-hidden="true" />
+            </div>
 
-              <div className="zm-progress__grid">
-                <div className="zm-progress__left">
-                  <h2 className="zm-heading zm-heading--white">
-                    Let&apos;s See Our{' '}
-                    <span className="zm-text-sky-light">Progress</span>
-                  </h2>
-                  <p className="zm-progress__copy">
-                    Over decades of alloy smelting and quality assurance, Zion Metals has scaled
-                    production to serve automotive, marine, and heavy engineering foundries
-                    nationwide.
-                  </p>
-                  <Link to="/about" className="zm-sky-btn">
-                    More Info
-                    <ArrowUpRight size={14} />
-                  </Link>
-                </div>
+            <div className="zm-arch-impact__center">
+              <h2 id="zm-impact-heading" className="zm-arch-impact__title">
+                ALLOYS
+                <br />
+                SMELTING
+                <br />
+                <span className="zm-arch-impact__title-muted">PRECISION</span>
+              </h2>
+              <p className="zm-arch-copy">
+                Every furnace heat moves through strict scrap grading, controlled fluxing, OES
+                spectrometer sign-off, and heat-traceable ingot dispatch.
+              </p>
+              <Link to="/about" className="zm-arch-outline-btn">
+                <span>About Zion Metals</span>
+                <ArrowUpRight size={14} />
+              </Link>
+            </div>
 
-                <div className="zm-progress__metrics">
-                  {PROGRESS_METRICS.map((m) => (
-                    <div
-                      key={m.label}
-                      className={`zm-progress__metric zm-progress__metric--${m.accent}`}
-                    >
-                      <div>
-                        <span className="zm-progress__metric-val">{m.value}</span>
-                        <span className="zm-progress__metric-lbl">{m.label}</span>
-                      </div>
-                    </div>
-                  ))}
+            <div className="zm-arch-impact__orange-col">
+              <div className="zm-arch-impact__orange-shape">
+                <Plus size={18} className="zm-arch-impact__orange-plus" />
+                <div className="zm-arch-impact__orange-text">
+                  LET&apos;S
+                  <br />
+                  BUILD
+                  <br />
+                  WHAT&apos;S
+                  <br />
+                  NEXT
                 </div>
               </div>
             </div>
           </div>
-        </section>
 
-        {/* ── 4. Crossed Sky-Blue Ticker Ribbons + Crane Hook ─── */}
-        <section id="how-we-work" className="zm-how-section">
-          <div className="zm-ribbons" aria-hidden="true">
-            <div className="zm-ribbon zm-ribbon--one">
-              <span>
-                Zion Metals &nbsp;•&nbsp; Alloy Smelting &nbsp;•&nbsp; Spectro Tested &nbsp;•&nbsp;
-                Ingot Casting &nbsp;•&nbsp; Bulk Dispatch &nbsp;•&nbsp; Zion Metals &nbsp;•&nbsp;
-                Alloy Smelting &nbsp;•&nbsp; Spectro Tested &nbsp;•&nbsp; Ingot Casting &nbsp;•&nbsp;
-                Bulk Dispatch
-              </span>
-            </div>
-            <div className="zm-ribbon zm-ribbon--two">
-              <span>
-                ADC12 &nbsp;•&nbsp; LM6 &nbsp;•&nbsp; LM4 &nbsp;•&nbsp; LM24 &nbsp;•&nbsp; A356
-                &nbsp;•&nbsp; Zion Metals &nbsp;•&nbsp; Precision Metallurgy &nbsp;•&nbsp; ADC12
-                &nbsp;•&nbsp; LM6 &nbsp;•&nbsp; LM25 &nbsp;•&nbsp; Certified Heats &nbsp;•&nbsp; Zion Metals
-              </span>
-            </div>
-          </div>
-
-          {/* ── 5. How We Work (Hanging Crane + Staggered 01–05 Flow) ─── */}
-          <div className="zm-container zm-how">
-            <div className="zm-how__top">
-              <div className="zm-how__header">
-                <h2 className="zm-heading">How We Work</h2>
-                <p className="zm-copy">
-                  Discover our streamlined foundry process that ensures purity and repeatability at
-                  every stage of alloy production.
-                </p>
-              </div>
-
-              <div className="zm-how__crane-wrap">
-                <img
-                  src={alloyCraneImg}
-                  alt="Crane-lifted aluminium alloy ingot bundle"
-                  className="zm-how__centerpiece"
-                />
-              </div>
-            </div>
-
-            <div className="zm-how__flow">
-              {/* Curved dashed path connecting 01 → 02 → 03 → 04 → 05 */}
-              <svg
-                viewBox="0 0 1200 320"
-                className="zm-how__flow-svg"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M 95 26 Q 210 18 275 112"
-                  fill="none"
-                  stroke="#CBD5E1"
-                  strokeWidth="1.6"
-                  strokeDasharray="4 4"
-                />
-                <path
-                  d="M 335 128 Q 445 118 515 196"
-                  fill="none"
-                  stroke="#CBD5E1"
-                  strokeWidth="1.6"
-                  strokeDasharray="4 4"
-                />
-                <path
-                  d="M 595 208 Q 700 182 785 204"
-                  fill="none"
-                  stroke="#CBD5E1"
-                  strokeWidth="1.6"
-                  strokeDasharray="4 4"
-                />
-                <path
-                  d="M 865 204 Q 965 180 1055 198"
-                  fill="none"
-                  stroke="#CBD5E1"
-                  strokeWidth="1.6"
-                  strokeDasharray="4 4"
-                />
-              </svg>
-
-              <div className="zm-how__steps">
-                {PROCESS_STEPS.map((step, index) => (
-                  <div
-                    key={step.num}
-                    className={`zm-how__step zm-how__step--${index + 1}`}
-                  >
-                    <div className="zm-how__step-head">
-                      <span className="zm-how__step-num">{step.num}</span>
-                      <span className="zm-how__step-dot" aria-hidden="true" />
-                    </div>
-                    <h3 className="zm-how__step-title">{step.title}</h3>
-                    <p className="zm-how__step-desc">{step.desc}</p>
+          {/* Crisp 5-Step Architectural Process Bar */}
+          <div className="zm-arch-steps-bar">
+            <div className="zm-container zm-arch-steps-grid">
+              {PROCESS_STEPS.map((step) => (
+                <div key={step.num} className="zm-arch-step">
+                  <div className="zm-arch-step__head">
+                    <span className="zm-arch-step__num">{step.num}</span>
+                    <span className="zm-arch-step__tick" aria-hidden="true" />
                   </div>
-                ))}
-              </div>
+                  <h3>{step.title}</h3>
+                  <p>{step.desc}</p>
+                </div>
+              ))}
             </div>
           </div>
         </section>
 
-        {/* ── 6. Technology & Innovative Foundry Solutions ─────── */}
-        <section id="technology" className="zm-tech" aria-labelledby="zm-tech-heading">
+        {/* ── 5. Technology & Facility Architectural Grid (/ 05 · TECHNOLOGY) ── */}
+        <section id="technology" className="zm-arch-tech" aria-labelledby="zm-tech-heading">
           <div className="zm-container">
-            <div className="zm-tech__top">
-              <div className="zm-tech__intro">
-                <h2 id="zm-tech-heading" className="zm-tech__title">
-                  Technology
-                </h2>
-                <p className="zm-tech__subtitle">&amp; Innovative Foundry Solutions</p>
-                <p className="zm-tech__desc">
-                  Precision aluminium alloy smelting and automated ingot casting engineered with{' '}
-                  <strong>optical emission spectrometry</strong>, controlled induction furnaces,
-                  and strict metallurgical repeatability.
-                </p>
-              </div>
-
-              <div className="zm-tech__arm-wrap" aria-hidden="true">
-                <img
-                  src={roboticArmImg}
-                  alt=""
-                  className="zm-tech__arm"
-                />
-              </div>
+            <div className="zm-arch-tech__header">
+              <h2 id="zm-tech-heading" className="zm-arch-title">
+                TECHNOLOGY &amp;
+                <br />
+                INFRASTRUCTURE
+              </h2>
             </div>
 
-            <div className="zm-tech__cards">
-              {TECH_CARDS.map((card) => (
-                <article key={card.title} className="zm-tech-card">
-                  <div className="zm-tech-card__media">
+            <div className="zm-arch-tech__bento">
+              {TECH_CARDS.map((card, idx) => (
+                <article key={card.title} className="zm-arch-tech-card">
+                  <div className="zm-arch-tech-card__head">
+                    <span className="zm-arch-card__num">0{idx + 1}</span>
+                    <Plus size={13} className="zm-arch-card__plus" />
+                  </div>
+                  <div className="zm-arch-tech-card__media">
                     <img src={card.image} alt={card.title} />
                   </div>
-                  <div className="zm-tech-card__body">
+                  <div className="zm-arch-tech-card__body">
                     <h3>{card.title}</h3>
                     <p>{card.desc}</p>
                   </div>
                 </article>
               ))}
             </div>
-          </div>
-        </section>
 
-        {/* ── 7. Company Highlight & Pillars ───────────────────── */}
-        <section className="zm-certs-section" aria-labelledby="zm-company-heading">
-          <div className="zm-company-split">
-            <div className="zm-company-split__left">
-              <div className="zm-company-split__inner">
-                <h2 id="zm-company-heading">ZION METALS MOULDING WORKS</h2>
+            <div className="zm-arch-company-row">
+              <div className="zm-arch-company-info">
+                <h3>ZION METALS MOULDING WORKS</h3>
                 <p>
-                  Since 1988, we have supplied foundries and OEMs with high-purity aluminium alloy
-                  ingots at competitive value. A reliable manufacturing partner for ADC12, LM6,
-                  LM24, LM25, and custom alloys serving automotive, marine, and engineering
-                  industries.
+                  Supplying foundries and OEMs with high-purity aluminium alloy ingots and graded raw
+                  materials across automotive, marine, and heavy engineering sectors.
                 </p>
-              </div>
-            </div>
-
-            <div className="zm-company-split__right">
-              <img
-                src={factoryBuildingImg}
-                alt="Zion Metals Moulding Works manufacturing facility"
-              />
-            </div>
-          </div>
-
-          <div className="zm-container">
-            <div className="zm-company-pillars">
-              <div className="zm-pillar-card">
-                <div>
-                  <h3>Experience</h3>
-                  <p>36+ years of alloy smelting</p>
+                <div className="zm-arch-company-pillars">
+                  <div>
+                    <strong>36+ Years</strong>
+                    <span>Alloy smelting heritage</span>
+                  </div>
+                  <div>
+                    <strong>OES Lab</strong>
+                    <span>Real-time spectro testing</span>
+                  </div>
+                  <div>
+                    <strong>Full Traceability</strong>
+                    <span>Heat-wise COA &amp; dispatch</span>
+                  </div>
                 </div>
               </div>
 
-              <div className="zm-pillar-card">
-                <div>
-                  <h3>Team</h3>
-                  <p>Metallurgy &amp; foundry specialists</p>
-                </div>
-              </div>
-
-              <div className="zm-pillar-card">
-                <div>
-                  <h3>State of the art</h3>
-                  <p>OES spectro &amp; furnace equipment</p>
-                </div>
+              <div className="zm-arch-company-photo">
+                <img
+                  src={factoryBuildingImg}
+                  alt="Zion Metals Moulding Works manufacturing facility"
+                />
               </div>
             </div>
           </div>
