@@ -16,7 +16,6 @@ import {
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import zionLogo from '../assets/zion-metals-logo.png';
 
 export interface SidebarNavItem {
   text: string;
@@ -91,12 +90,12 @@ export const SidebarShell = ({
           {!isMini && (
             <Box
               component="img"
-              src={zionLogo}
+              src="/ZION Metals.svg"
               alt={title}
               sx={{
-                height: 34,
+                height: 20,
                 width: 'auto',
-                maxWidth: 165,
+                maxWidth: 160,
                 objectFit: 'contain',
                 display: 'block',
               }}

@@ -1,19 +1,20 @@
 /* ============================================================
-   Zion Metals — Sky Blue & Clean White Alloy Landing Theme
+   Zion Metals — Rusty Orange, Black & Gray Industrial Theme
    ============================================================ */
 
 :root {
   --zm-bg: #ffffff;
-  --zm-surface: #f8fafc;
-  --zm-sky: #0ea5e9;
-  --zm-sky-dark: #0284c7;
-  --zm-sky-soft: #e0f2fe;
-  --zm-navy: #0f172a;
-  --zm-ink: #0f172a;
-  --zm-ink-soft: #334155;
-  --zm-muted: #64748b;
-  --zm-muted-light: #94a3b8;
-  --zm-border: #e2e8f0;
+  --zm-surface: #f4f4f5;
+  --zm-sky: #d9461e;
+  --zm-sky-dark: #b83412;
+  --zm-sky-soft: #fff1ec;
+  --zm-navy: #0c0c0e;
+  --zm-dark-btn: #111113;
+  --zm-ink: #111113;
+  --zm-ink-soft: #3f3f46;
+  --zm-muted: #71717a;
+  --zm-muted-light: #a1a1aa;
+  --zm-border: #e4e4e7;
 
   --zm-font: 'Manrope', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 
@@ -23,9 +24,9 @@
   --zm-radius-xl: 28px;
   --zm-radius-pill: 9999px;
 
-  --zm-shadow-sm: 0 4px 14px rgba(15, 23, 42, 0.05);
-  --zm-shadow-md: 0 14px 36px rgba(15, 23, 42, 0.09);
-  --zm-shadow-lg: 0 24px 54px rgba(14, 165, 233, 0.16);
+  --zm-shadow-sm: 0 4px 14px rgba(17, 17, 19, 0.06);
+  --zm-shadow-md: 0 14px 36px rgba(17, 17, 19, 0.1);
+  --zm-shadow-lg: 0 24px 54px rgba(17, 17, 19, 0.22);
 
   --zm-container: 1440px;
 }

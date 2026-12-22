@@ -1,5 +1,4 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import zionLogo from '../../../../assets/zion-metals-logo.png';
 import './Footer.css';
 
 export default function Footer() {
@@ -27,7 +26,7 @@ export default function Footer() {
           <div className="zm-footer__top">
             <div className="zm-footer__brand-col">
               <Link to="/" className="zm-footer__brand" aria-label="Zion Metals Home">
-                <img src={zionLogo} alt="Zion Metals" className="zm-footer__logo-img" />
+                <img src="/ZION Metals.svg" alt="Zion Metals" className="zm-footer__logo-img" />
               </Link>
               <p className="zm-footer__tagline">
                 Zion Metals is a premier aluminium alloy manufacturer supplying precision-tested
@@ -132,10 +131,7 @@ export default function Footer() {
             <span>Alloy Smelting · Spectro Tested · Bulk Supply</span>
           </div>
 
-          {/* Giant Faded Display Wordmark */}
-          <div className="zm-footer__wordmark" aria-hidden="true">
-            ZION METALS
-          </div>
+          
         </div>
       </div>
     </footer>

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Menu, X } from 'lucide-react';
-import zionLogo from '../../../../assets/zion-metals-logo.png';
 import './Navbar.css';
 
 const NAV_ITEMS = [
@@ -57,7 +56,7 @@ export default function Navbar({ embedded = false }) {
       <div className={embedded ? 'zm-navbar__inner zm-navbar__inner--embedded' : 'zm-container zm-navbar__inner'}>
         <Link to="/" className="zm-navbar__brand" aria-label="Zion Metals Home">
           <img
-            src={zionLogo}
+            src="/ZION Metals.svg"
             alt="Zion Metals"
             className="zm-navbar__logo-img"
           />

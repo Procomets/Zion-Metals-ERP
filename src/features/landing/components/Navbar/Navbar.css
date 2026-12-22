@@ -66,8 +66,9 @@
 }
 
 .zm-navbar__logo-img {
-  height: 52px;
+  height: 24px;
   width: auto;
+  max-width: 210px;
   object-fit: contain;
   display: block;
 }
@@ -161,7 +162,7 @@
   }
 
   .zm-navbar__logo-img {
-    height: 44px;
+    height: 20px;
   }
 
   .zm-navbar__links,

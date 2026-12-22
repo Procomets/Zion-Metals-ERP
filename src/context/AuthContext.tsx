@@ -9,21 +9,17 @@ import {
   signOut,
   updateProfile,
 } from 'firebase/auth';
-Santhosh
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, onSnapshot, serverTimestamp, type Unsubscribe } from 'firebase/firestore';
 import {
   auth,
   db,
   isFirebaseConfigured,
   missingFirebaseEnvKeys,
 } from '../firebase/firebaseConfig';
-import { doc, getDoc, setDoc, onSnapshot, serverTimestamp, type Unsubscribe } from 'firebase/firestore';
 import {
   subscribeAccessLockSettings,
   type ModuleLockState,
 } from '../services/settings.service';
-import { auth, db } from '../firebase/firebaseConfig';
-main
 import {
   ERP_MODULES,
   countAccessibleModules,
@@ -72,8 +68,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
 
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
- 
     let unsubProfile: Unsubscribe | null = null;
     let unsubLocks: Unsubscribe | null = null;
 

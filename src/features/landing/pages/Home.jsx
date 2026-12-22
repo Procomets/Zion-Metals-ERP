@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Award, Cpu, Factory, Flame, Gauge, Layers, Play, Users } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import Navbar from '../components/Navbar/Navbar';
-import ingotStackImg from '../assets/premium_aluminium_ingot_stack.png';
+import heroMoltenImg from '../assets/hero-molten-pour.jpg';
 import alloyCraneImg from '../assets/alloy-crane-bundle.jpg';
 import roboticArmImg from '../assets/robotic-foundry-arm.jpg';
 import factoryBuildingImg from '../assets/SRI JYOTHI FACT.png';
@@ -14,9 +14,6 @@ import manufacturingImg from '../assets/manufacturing-process.png';
 import techCastingImg from '../assets/gallery/production_1785953682068.png';
 import techSpectroImg from '../assets/gallery/quality_1785953600519.png';
 import techSmeltingImg from '../assets/gallery/raw_material_1785953667030.png';
-import avatar1 from '../../../assets/avatars/avatar_1.jpg';
-import avatar2 from '../../../assets/avatars/avatar_2.jpg';
-import avatar3 from '../../../assets/avatars/avatar_3.jpg';
 import './Home.css';
 
 const SOLUTION_ROWS = [
@@ -44,10 +41,10 @@ const SOLUTION_ROWS = [
 ];
 
 const PROGRESS_METRICS = [
-  { value: '5000+', label: 'Tons Manufactured', accent: 'sky', Icon: Factory },
-  { value: '25+', label: 'Alloy Grades', accent: 'cyan', Icon: Layers },
-  { value: '150+', label: 'Industrial Clients', accent: 'indigo', Icon: Users },
-  { value: '99.4%', label: 'Spectro Accuracy', accent: 'featured', Icon: Gauge },
+  { value: '5000+', label: 'Tons Manufactured', accent: 'sky' },
+  { value: '25+', label: 'Alloy Grades', accent: 'cyan' },
+  { value: '150+', label: 'Industrial Clients', accent: 'indigo' },
+  { value: '99.4%', label: 'Spectro Accuracy', accent: 'featured' },
 ];
 
 const PROCESS_STEPS = [
@@ -75,24 +72,6 @@ const PROCESS_STEPS = [
     num: '05',
     title: 'COA & Dispatch',
     desc: 'Heat-wise lab certificates attached with scheduled industrial delivery.',
-  },
-];
-
-const TESTIMONIALS = [
-  {
-    image: avatar1,
-    name: 'Ananya Krishnan',
-    role: 'Procurement Lead, AutoCast India',
-  },
-  {
-    image: avatar2,
-    name: 'Karthik Rajan',
-    role: 'Foundry Director, Precision DieTech',
-  },
-  {
-    image: avatar3,
-    name: 'Meera Sundaram',
-    role: 'Quality Head, Marine Alloys Ltd',
   },
 ];
 
@@ -150,37 +129,52 @@ export default function Home() {
               </Link>
 
               <img
-                src={ingotStackImg}
-                alt="Stacked aluminium alloy ingots at Zion Metals"
+                src={heroMoltenImg}
+                alt="Molten aluminium alloy pouring into ingot moulds at Zion Metals"
                 className="zm-hero__bg"
               />
               <div className="zm-hero__overlay" />
 
-              <div className="zm-hero__content">
-                <h1 className="zm-hero__title">ZION METALS</h1>
-                <p className="zm-hero__tagline">Crafting Your Alloy Precision</p>
-                <p className="zm-hero__desc">
-                  High-purity aluminium and non-ferrous alloy ingots engineered with spectrometer
-                  precision, consistent furnace chemistry, and reliable bulk delivery.
-                </p>
+              {/* Giant Display Typography (overlapped by molten pour foreground) */}
+              <div className="zm-hero__display" aria-hidden="true">
+                <span className="zm-hero__display-top">ZION</span>
+                <span className="zm-hero__display-bottom">METALS</span>
+              </div>
 
-                <form className="zm-hero__search-widget" onSubmit={handleAlloySearch}>
-                  <div className="zm-hero__search-tab">
-                    <span>Find Your Alloy Grade</span>
-                  </div>
-                  <div className="zm-hero__search-body">
-                    <input
-                      type="text"
-                      className="zm-hero__search-input"
-                      placeholder="Enter Alloy Code (e.g. ADC12)"
-                      value={alloyQuery}
-                      onChange={(e) => setAlloyQuery(e.target.value)}
-                    />
-                    <button type="submit" className="zm-sky-btn zm-hero__search-btn">
-                      Explore Alloys
-                    </button>
-                  </div>
-                </form>
+              {/* Foreground molten pour layer overlapping the giant text */}
+              <img
+                src={heroMoltenImg}
+                alt=""
+                aria-hidden="true"
+                className="zm-hero__fg-overlap"
+              />
+
+              <div className="zm-hero__content zm-hero__content--split">
+                <div className="zm-hero__left-col">
+                  <p className="zm-hero__editorial">
+                    WHERE
+                    <br />
+                    METALLURGY MEETS
+                    <br />
+                    PRECISION
+                  </p>
+                  <Link to="/products/catalogue" className="zm-hero__white-cta">
+                    Explore Alloys
+                    <ArrowUpRight size={15} />
+                  </Link>
+                  <p className="zm-hero__micro">
+                    HIGH-PURITY ALUMINIUM &amp; NON-FERROUS ALLOY INGOTS
+                    <br />
+                    SPECTROMETER VERIFIED AT EVERY FURNACE HEAT
+                  </p>
+                </div>
+
+                <div className="zm-hero__stat-card">
+                  <span className="zm-hero__stat-num">+150</span>
+                  <span className="zm-hero__stat-desc">
+                    Foundries &amp; industrial OEMs supplied with certified alloy chemistry.
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -215,10 +209,6 @@ export default function Home() {
             </div>
 
             <div className="zm-solutions__right">
-              <span className="zm-pill-eyebrow">
-                <Flame size={13} />
-                Precision Metallurgy
-              </span>
               <h2 className="zm-heading">
                 Alloy Solutions
                 <br />
@@ -262,7 +252,6 @@ export default function Home() {
 
               <div className="zm-progress__grid">
                 <div className="zm-progress__left">
-                  <span className="zm-progress__eyebrow">Nationwide Foundry Scale</span>
                   <h2 className="zm-heading zm-heading--white">
                     Let&apos;s See Our{' '}
                     <span className="zm-text-sky-light">Progress</span>
@@ -279,23 +268,17 @@ export default function Home() {
                 </div>
 
                 <div className="zm-progress__metrics">
-                  {PROGRESS_METRICS.map((m) => {
-                    const IconComp = m.Icon;
-                    return (
-                      <div
-                        key={m.label}
-                        className={`zm-progress__metric zm-progress__metric--${m.accent}`}
-                      >
-                        <span className="zm-progress__metric-icon">
-                          <IconComp size={18} />
-                        </span>
-                        <div>
-                          <span className="zm-progress__metric-val">{m.value}</span>
-                          <span className="zm-progress__metric-lbl">{m.label}</span>
-                        </div>
+                  {PROGRESS_METRICS.map((m) => (
+                    <div
+                      key={m.label}
+                      className={`zm-progress__metric zm-progress__metric--${m.accent}`}
+                    >
+                      <div>
+                        <span className="zm-progress__metric-val">{m.value}</span>
+                        <span className="zm-progress__metric-lbl">{m.label}</span>
                       </div>
-                    );
-                  })}
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -396,10 +379,6 @@ export default function Home() {
                 ))}
               </div>
             </div>
-
-            <div className="zm-how__bottom-ingots">
-              <img src={ingotStackImg} alt="Finished aluminium alloy ingot stack" />
-            </div>
           </div>
         </section>
 
@@ -470,9 +449,6 @@ export default function Home() {
           <div className="zm-container">
             <div className="zm-company-pillars">
               <div className="zm-pillar-card">
-                <span className="zm-pillar-card__icon">
-                  <Award size={22} />
-                </span>
                 <div>
                   <h3>Experience</h3>
                   <p>36+ years of alloy smelting</p>
@@ -480,9 +456,6 @@ export default function Home() {
               </div>
 
               <div className="zm-pillar-card">
-                <span className="zm-pillar-card__icon">
-                  <Users size={22} />
-                </span>
                 <div>
                   <h3>Team</h3>
                   <p>Metallurgy &amp; foundry specialists</p>
@@ -490,53 +463,10 @@ export default function Home() {
               </div>
 
               <div className="zm-pillar-card">
-                <span className="zm-pillar-card__icon">
-                  <Cpu size={22} />
-                </span>
                 <div>
                   <h3>State of the art</h3>
                   <p>OES spectro &amp; furnace equipment</p>
                 </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ── 8. Trusted Testimonials (Sky-Blue Container) ─────── */}
-        <section className="zm-section">
-          <div className="zm-container">
-            <div className="zm-centered-header">
-              <h2 className="zm-heading">Over 150+ Foundries Trust Us</h2>
-              <p className="zm-copy">
-                Partnering with automotive, die-casting, and industrial OEMs with consistent alloy
-                chemistry and dependable schedules.
-              </p>
-            </div>
-
-            <div className="zm-trust-box">
-              <div className="zm-trust-grid">
-                {TESTIMONIALS.map((t) => (
-                  <div key={t.name} className="zm-trust-card">
-                    <img src={t.image} alt={t.name} className="zm-trust-card__img" />
-                    <div className="zm-trust-card__overlay" />
-                    <div className="zm-trust-card__footer">
-                      <div>
-                        <h4>{t.name}</h4>
-                        <span>{t.role}</span>
-                      </div>
-                      <span className="zm-trust-card__play" aria-hidden="true">
-                        <Play size={12} fill="currentColor" />
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="zm-trust-box__cta">
-                <Link to="/products/catalogue" className="zm-white-pill">
-                  Explore Alloy Catalogue
-                  <ArrowUpRight size={14} />
-                </Link>
               </div>
             </div>
           </div>
