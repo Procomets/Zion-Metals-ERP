@@ -6,10 +6,10 @@ import {
   InputLabel, TextField, Chip, LinearProgress, useTheme, useMediaQuery,
 } from '@mui/material';
 import {
-  Package, Edit, Search, ChevronLeft, ChevronRight,
+  Package, Search, ChevronLeft, ChevronRight,
   ArrowUpDown, X, Layers, Truck, IndianRupee,
   CheckCircle2, Archive, ChevronDown,
-  BarChart3, TableIcon, Maximize2, Minimize2, Trash2,
+  BarChart3, TableIcon, Maximize2, Minimize2,
 } from 'lucide-react';
 import { Timestamp } from 'firebase/firestore';
 import { useAuth } from '../../../context/AuthContext';
@@ -495,10 +495,7 @@ const QCHoverDetails = ({ qcEntry }: QCHoverDetailsProps) => {
 // ─── Alloy Color Bubble (Unified Blue tone) ─────────────────────────────────
 const AlloybBubble = ({ name }: { name: string; color?: string }) => {
   return (
-    <span
-      className="inline-flex items-center justify-center px-3 py-1 rounded-full text-xs font-black tracking-wide shadow-sm"
-      style={{ background: THEME_BLUE, color: '#ffffff', border: `2px solid ${THEME_BLUE}CC` }}
-    >
+    <span className="inline-flex items-center justify-center px-3 py-1 rounded-full text-xs font-bold tracking-wide bg-slate-100 text-slate-900 border border-slate-200">
       {name}
     </span>
   );
@@ -592,21 +589,20 @@ const EditDialog = ({ open, entry, onClose, onSave }: EditDialogProps) => {
       fullScreen={isMobile}
       slotProps={{ paper: { className: isMobile ? 'text-slate-800 m-0 w-full h-full' : 'rounded-2xl text-slate-800' } }}
     >
-      <DialogTitle className="flex items-center justify-between border-b border-slate-100 py-4 px-6 bg-slate-50/50">
-        <div className="flex items-center gap-2">
-          <div className="p-2 bg-[#0B0F17] text-white rounded-lg">
-            <Edit size={16} />
-          </div>
-          <div>
-            <Typography className="font-bold text-base leading-tight">Edit Finished Good</Typography>
-            <Typography className="text-xs text-slate-500 font-normal">
-              Heat: <strong>{entry?.heatNo}</strong> · {entry?.alloyType}
-            </Typography>
-          </div>
+      <DialogTitle className="flex items-center justify-between border-b border-slate-200 py-4 px-6 bg-white">
+        <div>
+          <Typography className="font-bold text-base leading-tight text-slate-900">Edit Finished Good</Typography>
+          <Typography className="text-xs text-slate-500 font-normal mt-0.5">
+            Heat: <strong>{entry?.heatNo}</strong> · {entry?.alloyType}
+          </Typography>
         </div>
-        <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
-          <X size={18} />
-        </button>
+        <IconButton
+          size="small"
+          onClick={onClose}
+          sx={{ color: '#64748B', border: '1px solid #E2E8F0', width: 32, height: 32, borderRadius: '10px' }}
+        >
+          <X size={16} />
+        </IconButton>
       </DialogTitle>
 
       <DialogContent className="py-5 px-6 space-y-4">
@@ -712,16 +708,15 @@ const AlloyOverviewCard = ({ group, onClick }: AlloyCardProps) => {
     <Card
       onClick={onClick}
       sx={{
-        borderRadius: '32px',
-        border: `1px solid #e2e8f0`,
+        border: '1px solid #e2e8f0',
         borderRadius: '16px',
-        boxShadow: `0 1px 3px rgba(15, 23, 42, 0.04)`,
+        boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)',
         cursor: 'pointer',
         transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
         '&:hover': {
-          boxShadow: `0 10px 24px rgba(15, 23, 42, 0.08)`,
+          boxShadow: '0 8px 20px rgba(15, 23, 42, 0.06)',
           transform: 'translateY(-2px)',
-          borderColor: `#0B0F17`,
+          borderColor: '#94a3b8',
         },
         overflow: 'hidden',
       }}
@@ -872,14 +867,14 @@ const AlloyDetailView = ({ group, isAdmin, onEdit, onBack, productionEntries, co
       {/* Summary strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
         {[
-          { label: 'Total Output', value: fmtKg(group.totalGoodOutputKg), color: '#0f172a' },
-          { label: 'Remaining', value: fmtKg(group.totalRemainingKg), color: '#15803d' },
-          { label: 'Dispatched', value: fmtKg(group.totalDispatchedKg), color: '#475569' },
-          { label: 'Est. Value', value: fmtMoney(group.inventoryValue), color: '#0f172a' },
+          { label: 'Total Output', value: fmtKg(group.totalGoodOutputKg) },
+          { label: 'Remaining', value: fmtKg(group.totalRemainingKg) },
+          { label: 'Dispatched', value: fmtKg(group.totalDispatchedKg) },
+          { label: 'Est. Value', value: fmtMoney(group.inventoryValue) },
         ].map((stat) => (
-          <div key={stat.label} className="bg-white border border-slate-150 rounded-2xl p-3 shadow-sm">
-            <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider mb-0.5">{stat.label}</p>
-            <p className="text-sm font-black" style={{ color: stat.color }}>{stat.value}</p>
+          <div key={stat.label} className="bg-white border border-slate-200 rounded-2xl px-4 py-3">
+            <p className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-0.5">{stat.label}</p>
+            <p className="text-lg font-bold text-slate-900">{stat.value}</p>
           </div>
         ))}
       </div>
@@ -893,7 +888,7 @@ const AlloyDetailView = ({ group, isAdmin, onEdit, onBack, productionEntries, co
             left: 0,
             width: '100vw',
             height: '100vh',
-            backgroundColor: 'rgba(0, 0, 0, 0.6)',
+            backgroundColor: 'rgba(0, 0, 0, 0.5)',
             zIndex: 1290,
           }}
         />
@@ -901,23 +896,22 @@ const AlloyDetailView = ({ group, isAdmin, onEdit, onBack, productionEntries, co
 
       {/* Detail table */}
       <Card sx={{ 
-        borderRadius: 3, 
-        boxShadow: '0 1px 6px rgba(0,0,0,0.06)', 
+        borderRadius: '16px', 
+        boxShadow: 'none', 
         border: '1px solid #e2e8f0', 
         overflow: 'hidden',
         transition: 'all 0.2s ease',
         ...(tableMaximized && {
           position: 'fixed',
-          top: '5vh',
-          left: '5vw',
-          width: '90vw',
-          height: '90vh',
+          top: '3vh',
+          left: '3vw',
+          width: '94vw',
+          height: '94vh',
           zIndex: 1300,
-          borderRadius: 3,
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+          borderRadius: '16px',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.3)',
         })
       }}>
-        <div style={{ height: 3, background: THEME_BLUE }} />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 18px', borderBottom: isDark ? '1px solid #2d3748' : '1px solid #e2e8f0', backgroundColor: isDark ? '#1a2130' : '#f8fafc' }}>
           <Typography sx={{ fontWeight: 800, fontSize: '0.75rem', color: isDark ? '#94a3b8' : '#475569', textTransform: 'uppercase', letterSpacing: 0.5 }}>
             {tableMaximized ? `Heats for ${group.alloyType} (Expanded View)` : `Heats for ${group.alloyType}`}
@@ -960,7 +954,7 @@ const AlloyDetailView = ({ group, isAdmin, onEdit, onBack, productionEntries, co
                     style={{ opacity: isFullyDispatched ? 0.42 : 1 }}
                   >
                     <td className={`${bodyCell} text-center text-slate-400 font-mono font-bold`}>{idx + 1}</td>
-                    <td className={`${bodyCell} font-bold text-blue-700`}>
+                    <td className={`${bodyCell} font-bold text-slate-900`}>
                       <Tooltip
                         title={<HeatHoverDetails heatNo={row.heatNo} productionEntries={productionEntries} costEntries={costEntries} />}
                         placement="right"
@@ -984,30 +978,28 @@ const AlloyDetailView = ({ group, isAdmin, onEdit, onBack, productionEntries, co
                     <td className={bodyCell}>{fmtDate(row.productionDate)}</td>
                     <td className={`${bodyCell} text-right font-mono`}>{fmtKg(row.grossWeightKg)}</td>
                     <td className={`${bodyCell} text-right font-mono font-semibold text-slate-800`}>{fmtKg(row.goodOutputKg)}</td>
-                    <td className={`${bodyCell} text-right font-mono font-semibold text-blue-700`}>
+                    <td className={`${bodyCell} text-right font-mono font-semibold text-emerald-700`}>
                       {row.efficiencyPercentage !== undefined ? `${row.efficiencyPercentage.toFixed(2)}%` : '—'}
                     </td>
                     <td className={`${bodyCell} text-right font-mono`}>{row.numberOfPieces || 0}</td>
                     <td className={`${bodyCell} text-right font-mono text-slate-700 font-semibold`}>
                       {totalProdCostRow > 0 ? '₹' + totalProdCostRow.toLocaleString('en-IN', { maximumFractionDigits: 0 }) : '—'}
                     </td>
-                    <td className={`${bodyCell} text-right font-mono text-blue-800 font-bold`}>{fmtMoney(row.estimatedSellingPrice)}</td>
-                    <td className={`${bodyCell} text-right font-mono text-blue-700`}>{(row.dispatchedPieces || 0).toLocaleString()}</td>
+                    <td className={`${bodyCell} text-right font-mono text-slate-900 font-bold`}>{fmtMoney(row.estimatedSellingPrice)}</td>
+                    <td className={`${bodyCell} text-right font-mono text-slate-700`}>{(row.dispatchedPieces || 0).toLocaleString()}</td>
                     <td className={`${bodyCell} text-right font-mono font-bold text-slate-800`}>{(row.remainingPieces || 0).toLocaleString()}</td>
                     <td className={`${bodyCell} text-right font-mono text-slate-700`}>{fmtKg(row.dispatchedWeightKg)}</td>
                     <td className={`${bodyCell} text-right font-mono font-bold text-slate-800`}>{fmtKg(row.remainingWeightKg)}</td>
                     <td className={bodyCell}><StatusBadge status={row.status} /></td>
                     {isAdmin && (
                       <td className={`${bodyCell} text-center`}>
-                        <Tooltip title="Edit Entry">
-                          <IconButton
-                            size="small"
-                            onClick={() => onEdit(row)}
-                            sx={{ color: '#475569', '&:hover': { background: '#f1f5f9', color: '#0B0F17' } }}
-                          >
-                            <Edit size={13} />
-                          </IconButton>
-                        </Tooltip>
+                        <button
+                          type="button"
+                          onClick={() => onEdit(row)}
+                          className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                          Edit
+                        </button>
                       </td>
                     )}
                   </tr>
@@ -1015,34 +1007,34 @@ const AlloyDetailView = ({ group, isAdmin, onEdit, onBack, productionEntries, co
               })}
 
               {/* Totals row */}
-              <tr className="border-t-2" style={{ borderColor: `#bfdbfe`, background: `#f8fafc` }}>
-                <td colSpan={3} className="px-3 py-2 text-xs font-black uppercase tracking-wider text-blue-800">
+              <tr className="border-t border-slate-200 bg-slate-50">
+                <td colSpan={3} className="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-800">
                   {group.alloyType} Totals
                 </td>
-                <td className="px-3 py-2 text-right text-xs font-black font-mono text-slate-700">
+                <td className="px-3 py-2 text-right text-xs font-bold font-mono text-slate-700">
                   {fmtKg(group.entries.reduce((s, e) => s + (e.grossWeightKg ?? 0), 0))}
                 </td>
-                <td className="px-3 py-2 text-right text-xs font-black font-mono text-blue-800">
+                <td className="px-3 py-2 text-right text-xs font-bold font-mono text-slate-900">
                   {fmtKg(group.totalGoodOutputKg)}
                 </td>
                 <td className="px-3 py-2 text-right text-xs font-semibold text-slate-500">—</td>
-                <td className="px-3 py-2 text-right text-xs font-black font-mono text-slate-700">
+                <td className="px-3 py-2 text-right text-xs font-bold font-mono text-slate-700">
                   {totalPieces.toLocaleString()}
                 </td>
-                <td className="px-3 py-2 text-right text-xs font-black font-mono text-slate-700">
+                <td className="px-3 py-2 text-right text-xs font-bold font-mono text-slate-700">
                   {'₹' + totalProdCost.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                 </td>
                 <td className="px-3 py-2 text-right text-xs font-semibold text-slate-500">—</td>
-                <td className="px-3 py-2 text-right text-xs font-black font-mono text-blue-700">
+                <td className="px-3 py-2 text-right text-xs font-bold font-mono text-slate-700">
                   {group.entries.reduce((s, e) => s + (e.dispatchedPieces ?? 0), 0).toLocaleString()}
                 </td>
-                <td className="px-3 py-2 text-right text-xs font-black font-mono text-slate-800">
+                <td className="px-3 py-2 text-right text-xs font-bold font-mono text-slate-900">
                   {group.entries.reduce((s, e) => s + (e.remainingPieces ?? 0), 0).toLocaleString()}
                 </td>
-                <td className="px-3 py-2 text-right text-xs font-black font-mono text-blue-700">
+                <td className="px-3 py-2 text-right text-xs font-bold font-mono text-slate-700">
                   {fmtKg(group.totalDispatchedKg)}
                 </td>
-                <td className="px-3 py-2 text-right text-xs font-black font-mono text-slate-800">
+                <td className="px-3 py-2 text-right text-xs font-bold font-mono text-slate-900">
                   {fmtKg(group.totalRemainingKg)}
                 </td>
                 <td colSpan={isAdmin ? 2 : 1} />
@@ -1452,80 +1444,103 @@ const FinishedGoodsPage = ({ readOnly = false }: FinishedGoodsPageProps) => {
       </div>
 
       {/* ── Filters & View Controls ── */}
-      <Card sx={{ mb: 2.5, borderRadius: 3, boxShadow: '0 1px 6px rgba(0,0,0,0.06)', border: '1px solid #e2e8f0' }}>
-        <CardContent sx={{ py: 2, px: 3, '&:last-child': { pb: 2 } }}>
-          <div className="flex flex-wrap gap-3 items-center">
-            {/* Search */}
-            <div className="relative flex-1 min-w-[160px]">
-              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                value={searchHeat}
-                onChange={(e) => setSearchHeat(e.target.value)}
-                placeholder="Search Heat No…"
-                className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
-              />
-            </div>
-
-            {/* Alloy Filter */}
-            <FormControl size="small" sx={{ minWidth: 130 }}>
-              <InputLabel sx={{ fontSize: '0.75rem' }}>Alloy Type</InputLabel>
-              <Select label="Alloy Type" value={alloyFilter} onChange={(e) => setAlloyFilter(e.target.value)} sx={{ fontSize: '0.75rem' }}>
-                <MenuItem value=""><em>All Alloys</em></MenuItem>
-                {uniqueAlloys.map((a) => <MenuItem key={a} value={a}>{a}</MenuItem>)}
-              </Select>
-            </FormControl>
-
-            {/* Status Filter */}
-            <FormControl size="small" sx={{ minWidth: 160 }}>
-              <InputLabel sx={{ fontSize: '0.75rem' }}>Status</InputLabel>
-              <Select label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as FinishedGoodStatus | '')} sx={{ fontSize: '0.75rem' }}>
-                <MenuItem value=""><em>All Statuses</em></MenuItem>
-                {STATUS_OPTIONS.map((s) => <MenuItem key={s} value={s}>{s}</MenuItem>)}
-              </Select>
-            </FormControl>
-
-            {/* View Toggle */}
-            <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto sm:ml-auto">
-              <span className="text-xs text-slate-500 font-semibold">View:</span>
-              <button
-                onClick={() => { setViewMode('group'); setSelectedAlloy(null); }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-colors ${viewMode === 'group' ? 'bg-[#0B0F17] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-              >
-                <BarChart3 size={12} /> Group by Alloy
-              </button>
-              {!readOnly && (
-                <button
-                  onClick={() => setViewMode('table')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-colors ${viewMode === 'table' ? 'bg-[#0B0F17] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-                >
-                  <TableIcon size={12} /> Table View
-                </button>
-              )}
-              {!readOnly && (
-                <button
-                  onClick={() => setViewMode('approval')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-colors ${viewMode === 'approval' ? 'bg-[#0B0F17] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-                >
-                  Approval Queue
-                  {unapprovedHeats.length > 0 && (
-                    <span className="ml-1.5 bg-rose-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full">
-                      {unapprovedHeats.length}
-                    </span>
-                  )}
-                </button>
-              )}
-              {!readOnly && (
-                <button
-                  onClick={() => setViewMode('drass')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-colors ${viewMode === 'drass' ? 'bg-[#0B0F17] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-                >
-                  <Layers size={12} /> Dross Management
-                </button>
-              )}
-            </div>
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 mb-5">
+        <div className="flex flex-wrap gap-3 items-center">
+          {/* Search */}
+          <div className="relative flex-1 min-w-[180px]">
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              value={searchHeat}
+              onChange={(e) => setSearchHeat(e.target.value)}
+              placeholder="Search Heat No…"
+              className="w-full h-10 pl-9 pr-3.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-slate-900"
+            />
           </div>
-        </CardContent>
-      </Card>
+
+          {/* Alloy Filter */}
+          <select
+            value={alloyFilter}
+            onChange={(e) => setAlloyFilter(e.target.value)}
+            className="h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-slate-900 min-w-[140px]"
+          >
+            <option value="">All Alloys</option>
+            {uniqueAlloys.map((a) => (
+              <option key={a} value={a}>{a}</option>
+            ))}
+          </select>
+
+          {/* Status Filter */}
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as FinishedGoodStatus | '')}
+            className="h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-slate-900 min-w-[160px]"
+          >
+            <option value="">All Statuses</option>
+            {STATUS_OPTIONS.map((s) => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+
+          {/* Light View Toggle */}
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100/90 border border-slate-200 w-full sm:w-auto sm:ml-auto">
+            <button
+              type="button"
+              onClick={() => { setViewMode('group'); setSelectedAlloy(null); }}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
+                viewMode === 'group'
+                  ? 'bg-white text-slate-900 border border-slate-200/80 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 border border-transparent'
+              }`}
+            >
+              <BarChart3 size={12} /> Group by Alloy
+            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
+                  viewMode === 'table'
+                    ? 'bg-white text-slate-900 border border-slate-200/80 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 border border-transparent'
+                }`}
+              >
+                <TableIcon size={12} /> Table View
+              </button>
+            )}
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={() => setViewMode('approval')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
+                  viewMode === 'approval'
+                    ? 'bg-white text-slate-900 border border-slate-200/80 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 border border-transparent'
+                }`}
+              >
+                <span>Approval Queue</span>
+                {unapprovedHeats.length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                    {unapprovedHeats.length}
+                  </span>
+                )}
+              </button>
+            )}
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={() => setViewMode('drass')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
+                  viewMode === 'drass'
+                    ? 'bg-white text-slate-900 border border-slate-200/80 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 border border-transparent'
+                }`}
+              >
+                <Layers size={12} /> Dross Management
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
 
       {/* ── APPROVAL QUEUE VIEW ── */}
       {viewMode === 'approval' && (
@@ -1706,12 +1721,9 @@ const FinishedGoodsPage = ({ readOnly = false }: FinishedGoodsPageProps) => {
                               }
                             }}
                           >
-                            <Chip
-                              label="Yes"
-                              size="small"
-                              color="success"
-                              sx={{ fontWeight: 700, fontSize: '0.65rem', height: 20, cursor: 'pointer' }}
-                            />
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer">
+                              Yes
+                            </span>
                           </Tooltip>
                         </td>
 
@@ -1735,21 +1747,21 @@ const FinishedGoodsPage = ({ readOnly = false }: FinishedGoodsPageProps) => {
                                 }
                               }}
                             >
-                              <Chip
-                                label={row.isCostProper ? "Yes" : "Incomplete"}
-                                size="small"
-                                color={row.isCostProper ? "success" : "error"}
-                                sx={{ fontWeight: 700, fontSize: '0.65rem', height: 20, cursor: 'pointer' }}
-                              />
+                              <span
+                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border cursor-pointer ${
+                                  row.isCostProper
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                                }`}
+                              >
+                                {row.isCostProper ? 'Yes' : 'Incomplete'}
+                              </span>
                             </Tooltip>
                           ) : (
                             <Tooltip title="No Cost Ledger entry found for this heat" placement="top" arrow>
-                              <Chip
-                                label="No"
-                                size="small"
-                                color="error"
-                                sx={{ fontWeight: 700, fontSize: '0.65rem', height: 20, cursor: 'help' }}
-                              />
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 cursor-help">
+                                No
+                              </span>
                             </Tooltip>
                           )}
                         </td>
@@ -1774,12 +1786,9 @@ const FinishedGoodsPage = ({ readOnly = false }: FinishedGoodsPageProps) => {
                                 }
                               }}
                             >
-                              <Chip
-                                label="Yes"
-                                size="small"
-                                color="success"
-                                sx={{ fontWeight: 700, fontSize: '0.65rem', height: 20, cursor: 'pointer' }}
-                              />
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer">
+                                Yes
+                              </span>
                             </Tooltip>
                           ) : row.qcEntry ? (
                             // Has a QC entry but not fully proper — still show details on hover
@@ -1800,22 +1809,22 @@ const FinishedGoodsPage = ({ readOnly = false }: FinishedGoodsPageProps) => {
                                 }
                               }}
                             >
-                              <Chip
-                                label={row.qcEntry.overallStatus === 'FAIL' ? 'FAIL' : 'Pending'}
-                                size="small"
-                                color="error"
-                                sx={{ fontWeight: 700, fontSize: '0.65rem', height: 20, cursor: 'help' }}
-                              />
+                              <span
+                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border cursor-help ${
+                                  row.qcEntry.overallStatus === 'FAIL'
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                                }`}
+                              >
+                                {row.qcEntry.overallStatus === 'FAIL' ? 'FAIL' : 'Pending'}
+                              </span>
                             </Tooltip>
                           ) : (
                             // No QC entry at all — plain tooltip with text
                             <Tooltip title={qcTooltip} placement="top" arrow>
-                              <Chip
-                                label="Missing"
-                                size="small"
-                                color="error"
-                                sx={{ fontWeight: 700, fontSize: '0.65rem', height: 20, cursor: 'help' }}
-                              />
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 cursor-help">
+                                Missing
+                              </span>
                             </Tooltip>
                           )}
                         </td>
@@ -1838,15 +1847,24 @@ const FinishedGoodsPage = ({ readOnly = false }: FinishedGoodsPageProps) => {
                             <span>
                               <Button
                                 size="small"
-                                variant="contained"
+                                variant="outlined"
                                 disabled={!canApprove || approvingHeatNo === row.prod.heatNo}
                                 onClick={() => handleApprove(row.prod, row.costEntry)}
                                 sx={{
-                                  fontSize: '0.65rem',
+                                  fontSize: '0.7rem',
                                   fontWeight: 700,
                                   textTransform: 'none',
-                                  borderRadius: 1.5,
-                                  px: 2,
+                                  borderRadius: '7px',
+                                  px: 1.5,
+                                  py: 0.35,
+                                  ...(canApprove
+                                    ? {
+                                        bgcolor: '#ECFDF5',
+                                        color: '#15803D',
+                                        borderColor: '#BBF7D0',
+                                        '&:hover': { bgcolor: '#D1FAE5', borderColor: '#86EFAC' },
+                                      }
+                                    : {}),
                                 }}
                               >
                                 {approvingHeatNo === row.prod.heatNo ? 'Approving…' : 'Approve Heat'}
@@ -1867,21 +1885,30 @@ const FinishedGoodsPage = ({ readOnly = false }: FinishedGoodsPageProps) => {
 
       {/* ── DROSS MANAGEMENT VIEW ── */}
       {viewMode === 'drass' && (
-        <Card sx={{ borderRadius: 3, border: '1px solid #f1f5f9' }}>
-          <CardContent sx={{ p: 0 }}>
+        <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+          <div className="p-0">
             {/* Table Action Bar */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-slate-50/50">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-slate-50/70">
               <div>
-                <Typography className="font-bold text-base text-slate-800">Dross Records</Typography>
-                <Typography className="text-xs text-slate-500 font-normal">
+                <h2 className="font-bold text-sm text-slate-900">Dross Records</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
                   Manage storage days, weights, and approvals for dross ledger
-                </Typography>
+                </p>
               </div>
               <Button
                 variant="contained"
                 onClick={() => { setEditDrassTarget(null); setDrassDialogOpen(true); }}
-                sx={{ backgroundColor: '#0B0F17', '&:hover': { backgroundColor: '#1E293B' } }}
-                className="text-white rounded-lg text-xs font-bold px-4 py-2"
+                sx={{
+                  textTransform: 'none',
+                  borderRadius: '10px',
+                  fontWeight: 700,
+                  fontSize: '0.8rem',
+                  boxShadow: 'none',
+                  bgcolor: '#D0EFEF',
+                  color: '#0F4C5C',
+                  border: '1px solid #AEE3E0',
+                  '&:hover': { bgcolor: '#BBE7E6', boxShadow: 'none' },
+                }}
                 startIcon={<Package size={14} />}
               >
                 Create Dross Entry
@@ -1995,40 +2022,33 @@ const FinishedGoodsPage = ({ readOnly = false }: FinishedGoodsPageProps) => {
                             />
                           </td>
                           <td className="px-4 py-3 text-center sticky right-0 z-10 bg-inherit">
-                            <div className="flex items-center justify-center gap-1">
-                              <Tooltip title={row.approved ? 'Already Approved' : 'Approve Entry'}>
-                                <span>
-                                  <Button
-                                    size="small"
-                                    variant="contained"
-                                    color="success"
-                                    onClick={() => handleApproveDrass(row.id)}
-                                    disabled={row.approved || row.status === 'Dispatched' || approvingDrassId === row.id}
-                                    sx={{ fontSize: '0.65rem', py: 0.25, px: 1, textTransform: 'none', borderRadius: 1.5, fontWeight: 700 }}
-                                  >
-                                    {row.approved ? 'Approved' : approvingDrassId === row.id ? 'Approving…' : 'Approve'}
-                                  </Button>
-                                </span>
-                              </Tooltip>
-                              <Tooltip title="Edit">
-                                <IconButton
-                                  size="small"
-                                  onClick={() => { setEditDrassTarget(row); setDrassDialogOpen(true); }}
-                                  sx={{ color: '#475569', p: 0.5, '&:hover': { background: '#f1f5f9', color: '#0B0F17' } }}
-                                >
-                                  <Edit size={13} />
-                                </IconButton>
-                              </Tooltip>
-                              <Tooltip title="Delete">
-                                <IconButton
-                                  size="small"
-                                  color="error"
-                                  onClick={() => setDeleteDrassTarget(row)}
-                                  sx={{ p: 0.5, '&:hover': { background: '#ffebee' } }}
-                                >
-                                  <Trash2 size={13} />
-                                </IconButton>
-                              </Tooltip>
+                            <div className="flex items-center justify-center gap-1.5 whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => handleApproveDrass(row.id)}
+                                disabled={row.approved || row.status === 'Dispatched' || approvingDrassId === row.id}
+                                className={`px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border cursor-pointer disabled:opacity-60 ${
+                                  row.approved
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                                }`}
+                              >
+                                {row.approved ? 'Approved' : approvingDrassId === row.id ? 'Approving…' : 'Approve'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => { setEditDrassTarget(row); setDrassDialogOpen(true); }}
+                                className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleteDrassTarget(row)}
+                                className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer"
+                              >
+                                Delete
+                              </button>
                             </div>
                           </td>
                         </tr>
@@ -2038,8 +2058,8 @@ const FinishedGoodsPage = ({ readOnly = false }: FinishedGoodsPageProps) => {
                 </tbody>
               </table>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       )}
 
       {/* ── GROUP VIEW ── */}
@@ -2285,7 +2305,7 @@ const FinishedGoodsPage = ({ readOnly = false }: FinishedGoodsPageProps) => {
                     <button
                       key={p}
                       onClick={() => setCurrentPage(p)}
-                      className={`px-2.5 py-1.5 border rounded transition-colors ${p === currentPage ? 'bg-[#0B0F17] border-[#0B0F17] text-white font-bold' : 'border-slate-300 bg-white hover:bg-slate-100'}`}
+                      className={`px-2.5 py-1.5 border rounded transition-colors ${p === currentPage ? 'bg-slate-200 border-slate-300 text-slate-900 font-bold' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'}`}
                     >
                       {p}
                     </button>
@@ -2440,23 +2460,22 @@ const DrassDialog = ({ open, entry, onClose, onSave, finishedGoods }: DrassDialo
       fullScreen={isMobile}
       slotProps={{ paper: { className: isMobile ? 'text-slate-800 m-0 w-full h-full' : 'rounded-2xl text-slate-800' } }}
     >
-      <DialogTitle className="flex items-center justify-between border-b border-slate-100 py-4 px-6 bg-slate-50/50">
-        <div className="flex items-center gap-2">
-          <div className="p-2 bg-[#0B0F17] text-white rounded-lg">
-            <Package size={16} />
-          </div>
-          <div>
-            <Typography className="font-bold text-base leading-tight">
-              {entry ? 'Edit Dross Entry' : 'Create Dross Entry'}
-            </Typography>
-            <Typography className="text-xs text-slate-500 font-normal">
-              Specify heats and dross properties
-            </Typography>
-          </div>
+      <DialogTitle className="flex items-center justify-between border-b border-slate-200 py-4 px-6 bg-white">
+        <div>
+          <Typography className="font-bold text-base leading-tight text-slate-900">
+            {entry ? 'Edit Dross Entry' : 'Create Dross Entry'}
+          </Typography>
+          <Typography className="text-xs text-slate-500 font-normal mt-0.5">
+            Specify heats and dross properties
+          </Typography>
         </div>
-        <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
-          <X size={18} />
-        </button>
+        <IconButton
+          size="small"
+          onClick={onClose}
+          sx={{ color: '#64748B', border: '1px solid #E2E8F0', width: 32, height: 32, borderRadius: '10px' }}
+        >
+          <X size={16} />
+        </IconButton>
       </DialogTitle>
 
       <DialogContent className="py-5 px-6 space-y-4">
