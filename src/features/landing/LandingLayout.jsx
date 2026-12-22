@@ -1,11 +1,15 @@
 import './styles/global.css';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import Footer from './components/Footer/Footer';
 
 export default function LandingLayout() {
+  const { pathname } = useLocation();
+
   return (
     <div className="landing-page">
-      <Outlet />
+      <div key={pathname} className="zm-page-clip-reveal">
+        <Outlet />
+      </div>
       <Footer />
     </div>
   );

@@ -16,6 +16,7 @@ import {
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import zionLogo from '../assets/zion-metals-logo.png';
 
 export interface SidebarNavItem {
   text: string;
@@ -88,19 +89,18 @@ export const SidebarShell = ({
           }}
         >
           {!isMini && (
-            <Typography
+            <Box
+              component="img"
+              src={zionLogo}
+              alt={title}
               sx={{
-                fontWeight: 700,
-                fontSize: '1rem',
-                color: '#0F172A',
-                letterSpacing: '-0.02em',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
+                height: 34,
+                width: 'auto',
+                maxWidth: 165,
+                objectFit: 'contain',
+                display: 'block',
               }}
-            >
-              {title}
-            </Typography>
+            />
           )}
           {!isMobileView && onToggleCollapse && (
             <Tooltip title={isMini ? 'Expand sidebar' : 'Collapse sidebar'}>

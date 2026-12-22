@@ -4,6 +4,7 @@ import { CircularProgress } from '@mui/material';
 import { Eye, EyeOff, AlertCircle, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { AuthSplitLayout } from '../components/AuthSplitLayout';
+import { isFirebaseConfigured, missingFirebaseEnvKeys } from '../firebase/firebaseConfig';
 
 const getFriendlyAuthError = (err: any): string => {
   const code = err?.code || '';
@@ -77,6 +78,13 @@ export const LoginPage = () => {
         </>
       }
     >
+      {!isFirebaseConfigured && (
+        <div className="zm-auth-alert zm-auth-alert--error">
+          Firebase is not configured. Copy <code>.env.example</code> to <code>.env.local</code> in{' '}
+          <code>Zion-Metals-ERP</code> and set: {missingFirebaseEnvKeys.join(', ')}.
+        </div>
+      )}
+      {error && <div className="zm-auth-alert zm-auth-alert--error">{error}</div>}
       {error && (
         <div className="zm-auth-alert zm-auth-alert--error" role="alert">
           <AlertCircle size={17} className="zm-auth-alert__icon" />

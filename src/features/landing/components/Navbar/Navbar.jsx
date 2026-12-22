@@ -1,19 +1,37 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Menu, X } from 'lucide-react';
+import zionLogo from '../../../../assets/zion-metals-logo.png';
 import './Navbar.css';
 
 const NAV_ITEMS = [
   { label: 'Alloys', href: '/#solutions' },
   { label: 'Our Process', href: '/#how-we-work' },
-  { label: 'Insights', href: '/#insights' },
+  { label: 'Technology', href: '/#technology' },
   { label: 'About Us', href: '/about' },
 ];
 
-export default function Navbar() {
+export default function Navbar({ embedded = false }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+
+  const triggerSectionClipReveal = (targetId) => {
+    const targetEl = document.getElementById(targetId);
+    if (!targetEl) return;
+
+    targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    targetEl.classList.remove('zm-section-clip-reveal');
+    // Force reflow so consecutive clicks on the same navbar link replay the clip reveal
+    void targetEl.offsetWidth;
+    targetEl.classList.add('zm-section-clip-reveal');
+
+    const cleanup = () => {
+      targetEl.classList.remove('zm-section-clip-reveal');
+    };
+    targetEl.addEventListener('animationend', cleanup, { once: true });
+    window.setTimeout(cleanup, 1000);
+  };
 
   const handleNavClick = (e, href) => {
     e.preventDefault();
@@ -23,11 +41,11 @@ export default function Navbar() {
       const targetId = href.substring(2);
       if (location.pathname !== '/') {
         navigate('/');
-        setTimeout(() => {
-          document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
-        }, 80);
+        window.setTimeout(() => {
+          triggerSectionClipReveal(targetId);
+        }, 120);
       } else {
-        document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
+        triggerSectionClipReveal(targetId);
       }
     } else {
       navigate(href);
@@ -35,20 +53,14 @@ export default function Navbar() {
   };
 
   return (
-    <header className="zm-navbar">
-      <div className="zm-container zm-navbar__inner">
+    <header className={embedded ? 'zm-navbar zm-navbar--embedded' : 'zm-navbar'}>
+      <div className={embedded ? 'zm-navbar__inner zm-navbar__inner--embedded' : 'zm-container zm-navbar__inner'}>
         <Link to="/" className="zm-navbar__brand" aria-label="Zion Metals Home">
-          <div className="zm-navbar__logo-mark" aria-hidden="true">
-            <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
-              <rect x="3" y="6" width="11" height="7" rx="2" stroke="#0EA5E9" strokeWidth="2.2" />
-              <rect x="14" y="15" width="11" height="7" rx="2" stroke="#0284C7" strokeWidth="2.2" />
-              <path d="M9 13V17.5C9 18.3 9.7 19 10.5 19H14" stroke="#0EA5E9" strokeWidth="2.2" strokeLinecap="round" />
-            </svg>
-          </div>
-          <div className="zm-navbar__wordmark">
-            <span className="zm-navbar__title">ZION</span>
-            <span className="zm-navbar__subtitle">METALS</span>
-          </div>
+          <img
+            src={zionLogo}
+            alt="Zion Metals"
+            className="zm-navbar__logo-img"
+          />
         </Link>
 
         <nav className="zm-navbar__links" aria-label="Primary Navigation">
@@ -64,9 +76,9 @@ export default function Navbar() {
           ))}
         </nav>
 
-        <div className="zm-navbar__actions">
+        <div className={embedded ? 'zm-navbar__actions zm-navbar__actions--embedded' : 'zm-navbar__actions'}>
           <Link to="/login" className="zm-navbar__cta">
-            ERP Login
+            Staff Login
             <ArrowUpRight size={14} />
           </Link>
 
@@ -99,7 +111,7 @@ export default function Navbar() {
             className="zm-navbar__cta zm-navbar__mobile-cta"
             onClick={() => setMenuOpen(false)}
           >
-            ERP Login
+            Staff Login
             <ArrowUpRight size={14} />
           </Link>
         </div>
