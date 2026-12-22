@@ -1,9 +1,41 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CircularProgress } from '@mui/material';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, AlertCircle, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { AuthSplitLayout } from '../components/AuthSplitLayout';
+
+const getFriendlyAuthError = (err: any): string => {
+  const code = err?.code || '';
+  const msg = String(err?.message || '');
+
+  if (
+    code === 'auth/invalid-credential' ||
+    code === 'auth/wrong-password' ||
+    code === 'auth/user-not-found' ||
+    msg.includes('auth/invalid-credential') ||
+    msg.includes('auth/wrong-password') ||
+    msg.includes('auth/user-not-found')
+  ) {
+    return 'Incorrect email or password. Please check your credentials and try again.';
+  }
+  if (code === 'auth/invalid-email' || msg.includes('auth/invalid-email')) {
+    return 'Please enter a valid email address.';
+  }
+  if (code === 'auth/user-disabled' || msg.includes('auth/user-disabled')) {
+    return 'This account has been disabled. Please contact an administrator.';
+  }
+  if (code === 'auth/too-many-requests' || msg.includes('auth/too-many-requests')) {
+    return 'Too many failed login attempts. Please wait a moment and try again.';
+  }
+  if (code === 'auth/network-request-failed' || msg.includes('auth/network-request-failed')) {
+    return 'Network connection error. Please check your internet and try again.';
+  }
+  if (msg && !msg.startsWith('Firebase:')) {
+    return msg;
+  }
+  return 'Unable to sign in. Please verify your email and password.';
+};
 
 export const LoginPage = () => {
   const { login } = useAuth();
@@ -29,7 +61,7 @@ export const LoginPage = () => {
       navigate('/dashboard', { replace: true });
     } catch (err: any) {
       console.error(err);
-      setError(err.message || 'Login failed. Please check your credentials.');
+      setError(getFriendlyAuthError(err));
     } finally {
       setLoading(false);
     }
@@ -45,7 +77,20 @@ export const LoginPage = () => {
         </>
       }
     >
-      {error && <div className="zm-auth-alert zm-auth-alert--error">{error}</div>}
+      {error && (
+        <div className="zm-auth-alert zm-auth-alert--error" role="alert">
+          <AlertCircle size={17} className="zm-auth-alert__icon" />
+          <span className="zm-auth-alert__text">{error}</span>
+          <button
+            type="button"
+            className="zm-auth-alert__close"
+            onClick={() => setError('')}
+            aria-label="Dismiss error"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
       {infoMessage && <div className="zm-auth-alert zm-auth-alert--info">{infoMessage}</div>}
 
       <form className="zm-auth-form" onSubmit={handleSubmit}>
