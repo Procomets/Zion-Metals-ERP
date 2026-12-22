@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import Navbar from '../components/Navbar/Navbar';
 import heroMoltenImg from '../assets/hero-molten-pour.jpg';
@@ -95,8 +95,6 @@ const TECH_CARDS = [
 
 export default function Home() {
   const location = useLocation();
-  const navigate = useNavigate();
-  const [alloyQuery, setAlloyQuery] = useState('');
 
   useEffect(() => {
     if (location.hash) {
@@ -108,11 +106,6 @@ export default function Home() {
       window.scrollTo(0, 0);
     }
   }, [location]);
-
-  const handleAlloySearch = (e) => {
-    e.preventDefault();
-    navigate('/products/catalogue', { state: { search: alloyQuery.trim() } });
-  };
 
   return (
     <div className="zm-home">

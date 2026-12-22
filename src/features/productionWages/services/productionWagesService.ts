@@ -1,7 +1,7 @@
-import { collection, query, where, getDocs, Timestamp, addDoc, serverTimestamp, orderBy, limit, doc, updateDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, Timestamp, addDoc, serverTimestamp, orderBy, doc, updateDoc } from 'firebase/firestore';
 import { db } from '../../../firebase/firebaseConfig';
 import type { ProductionWageData, SavedProductionWageDoc } from '../types/productionWages';
-import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { format } from 'date-fns';
 
 export const getProductionWages = async (
   startDate: Date,

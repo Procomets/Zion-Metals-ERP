@@ -1,38 +1,24 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Box,
-  Card,
-  CardContent,
-  Typography,
-  TextField,
-  Button,
-  Grid,
-  Autocomplete,
-  IconButton,
-  Table,
-  TableHead,
-  TableBody,
-  TableRow,
-  TableCell,
-  TableContainer,
-  Paper,
-  Divider,
   Alert,
-  Tooltip,
-  CircularProgress,
-  Chip,
-  FormControlLabel,
+  Autocomplete,
+  Button,
   Checkbox,
+  CircularProgress,
+  Dialog,
+  DialogContent,
+  FormControlLabel,
+  IconButton,
+  TextField,
+  Typography,
 } from '@mui/material';
 import {
   Plus,
   Trash2,
   FileDown,
   Eye,
-  RotateCcw,
-  Building2,
   Save,
-  CheckCircle2,
+  X,
 } from 'lucide-react';
 import type {
   PurchaseOrder,
@@ -42,22 +28,27 @@ import type {
 import { getEmptyPurchaseOrderForm } from '../types/purchaseOrder.types';
 import { fetchVendors } from '../../vendorMaster/services/vendorMaster.service';
 import type { VendorMaster } from '../../vendorMaster/types/vendorMaster.types';
-import { downloadPurchaseOrderPdf } from '../utils/purchaseOrderPdf';
 import { calculatePurchaseOrderTotals } from '../services/purchaseOrder.service';
 
 interface Props {
+  open: boolean;
+  onClose: () => void;
   initialData?: PurchaseOrder | null;
   onSave: (formData: PurchaseOrderFormData, andGeneratePdf: boolean) => Promise<void>;
-  onCancelEdit?: () => void;
-  nextPoNumberSuggestion?: string;
+  nextPoNumberSuggestion: string;
   isSaving: boolean;
   onPreview: (draftPo: PurchaseOrder) => void;
 }
 
+const inputCls =
+  'w-full h-9 px-3 rounded-[8px] border border-slate-200 bg-white text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 disabled:bg-slate-50';
+const labelCls = 'text-[10.5px] font-bold uppercase tracking-wider text-slate-500';
+
 export const PurchaseOrderForm: React.FC<Props> = ({
+  open,
+  onClose,
   initialData,
   onSave,
-  onCancelEdit,
   nextPoNumberSuggestion,
   isSaving,
   onPreview,
@@ -68,16 +59,14 @@ export const PurchaseOrderForm: React.FC<Props> = ({
   const [loadingVendors, setLoadingVendors] = useState<boolean>(true);
   const [formError, setFormError] = useState<string>('');
 
-  // Load vendors list from Vendor Master
+  // Load vendors from Vendor Master
   useEffect(() => {
     let isMounted = true;
     const loadVendors = async () => {
       try {
         setLoadingVendors(true);
         const list = await fetchVendors();
-        if (isMounted) {
-          setVendors(list);
-        }
+        if (isMounted) setVendors(list);
       } catch (err) {
         console.error('Error fetching vendors for PO form', err);
       } finally {
@@ -90,8 +79,10 @@ export const PurchaseOrderForm: React.FC<Props> = ({
     };
   }, []);
 
-  // Sync with initialData or PO number suggestion
+  // Reset / hydrate whenever modal opens or initialData changes
   useEffect(() => {
+    if (!open) return;
+    setFormError('');
     if (initialData) {
       setFormData({
         poNumber: initialData.poNumber,
@@ -101,30 +92,32 @@ export const PurchaseOrderForm: React.FC<Props> = ({
         vendorGst: initialData.vendorGst,
         vendorAddress: initialData.vendorAddress,
         quotationRef: initialData.quotationRef,
-        items: initialData.items.map((it) => ({
+        items: (initialData.items || []).map((it, idx) => ({
           ...it,
+          id: it.id || String(idx + 1),
+          siNo: it.siNo || idx + 1,
           amount: Math.round((Number(it.quantity) || 0) * (Number(it.rate) || 0) * 100) / 100,
         })),
         terms: { ...initialData.terms },
         includeGstInTotal:
           initialData.includeGstInTotal !== undefined ? initialData.includeGstInTotal : true,
       });
-      // Try to find matching vendor in list
       const matched = vendors.find(
-        (v) => v.id === initialData.vendorId || v.vendorName.toLowerCase() === initialData.vendorName.toLowerCase()
+        (v) =>
+          v.id === initialData.vendorId ||
+          v.vendorName.toLowerCase() === (initialData.vendorName || '').toLowerCase()
       );
-      if (matched) setSelectedVendor(matched);
+      setSelectedVendor(matched || null);
     } else {
-      setFormData((prev) => ({
+      setFormData({
         ...getEmptyPurchaseOrderForm(),
-        poNumber: nextPoNumberSuggestion || prev.poNumber || 'SJMW/024/26-27',
+        poNumber: nextPoNumberSuggestion,
         includeGstInTotal: true,
-      }));
+      });
       setSelectedVendor(null);
     }
-  }, [initialData, nextPoNumberSuggestion, vendors]);
+  }, [open, initialData, nextPoNumberSuggestion, vendors]);
 
-  // When vendor is selected from Vendor Master
   const handleVendorSelect = (vendor: VendorMaster | null) => {
     setSelectedVendor(vendor);
     if (!vendor) {
@@ -138,7 +131,6 @@ export const PurchaseOrderForm: React.FC<Props> = ({
       return;
     }
 
-    // Format address from vendor's companyAddress
     const addr = vendor.companyAddress;
     const parts = [
       addr?.addressLine1,
@@ -148,18 +140,15 @@ export const PurchaseOrderForm: React.FC<Props> = ({
       addr?.state ? `${addr.state}${addr.pinCode ? ` - ${addr.pinCode}` : ''}` : addr?.pinCode,
     ].filter(Boolean);
 
-    const formattedAddress = parts.join(', ');
-
     setFormData((prev) => ({
       ...prev,
       vendorId: vendor.id,
       vendorName: vendor.vendorName,
       vendorGst: vendor.gstNumber || '',
-      vendorAddress: formattedAddress,
+      vendorAddress: parts.join(', '),
     }));
   };
 
-  // Item modifications
   const handleItemChange = (index: number, field: keyof PurchaseOrderItem, value: any) => {
     setFormData((prev) => {
       const newItems = [...prev.items];
@@ -199,12 +188,13 @@ export const PurchaseOrderForm: React.FC<Props> = ({
     if (formData.items.length <= 1) return;
     setFormData((prev) => {
       const filtered = prev.items.filter((_, i) => i !== index);
-      const renumbered = filtered.map((it, i) => ({ ...it, siNo: i + 1 }));
-      return { ...prev, items: renumbered };
+      return {
+        ...prev,
+        items: filtered.map((it, i) => ({ ...it, siNo: i + 1 })),
+      };
     });
   };
 
-  // Dynamically calculate subtotal, tax amount, and grand total
   const computedTotals = useMemo(() => {
     return calculatePurchaseOrderTotals(
       formData.items,
@@ -219,15 +209,15 @@ export const PurchaseOrderForm: React.FC<Props> = ({
       return false;
     }
     if (!formData.poNumber.trim()) {
-      setFormError('Please enter a Purchase Order Number.');
+      setFormError('Purchase Order No. is required.');
       return false;
     }
     if (!formData.date.trim()) {
-      setFormError('Please enter the Purchase Order Date.');
+      setFormError('Purchase Order Date is required.');
       return false;
     }
     if (formData.items.length === 0 || !formData.items.some((it) => it.description.trim())) {
-      setFormError('Please provide at least one item description in the table.');
+      setFormError('Please provide at least one item description.');
       return false;
     }
     setFormError('');
@@ -256,7 +246,7 @@ export const PurchaseOrderForm: React.FC<Props> = ({
     setFormError('');
     const draftPo: PurchaseOrder = {
       id: initialData?.id || 'draft',
-      poNumber: formData.poNumber || 'SJMW/DRAFT',
+      poNumber: formData.poNumber || nextPoNumberSuggestion,
       date: formData.date,
       vendorId: formData.vendorId,
       vendorName: formData.vendorName,
@@ -270,597 +260,443 @@ export const PurchaseOrderForm: React.FC<Props> = ({
       includeGstInTotal: computedTotals.includeGstInTotal,
       totalAmount: computedTotals.totalAmount,
       terms: formData.terms,
-      createdBy: initialData?.createdBy || 'User',
-      createdAt: initialData?.createdAt || ({} as any),
-      updatedBy: 'User',
-      updatedAt: ({} as any),
+      createdBy: initialData?.createdBy || 'Admin',
+      updatedBy: 'Admin',
+      createdAt: {} as any,
+      updatedAt: {} as any,
     };
     onPreview(draftPo);
   };
 
-  const handleReset = () => {
-    setFormData({
-      ...getEmptyPurchaseOrderForm(),
-      poNumber: nextPoNumberSuggestion || 'SJMW/024/26-27',
-      includeGstInTotal: true,
-    });
-    setSelectedVendor(null);
-    setFormError('');
-    if (onCancelEdit) onCancelEdit();
-  };
-
   return (
-    <Card
-      sx={{
-        borderRadius: 3,
-        boxShadow: '0 4px 20px rgba(0,0,0,0.06)',
-        border: '1px solid #e2e8f0',
-        overflow: 'visible',
+    <Dialog
+      open={open}
+      onClose={() => !isSaving && onClose()}
+      maxWidth="md"
+      fullWidth
+      slotProps={{
+        paper: {
+          sx: { borderRadius: '16px', bgcolor: '#F8FAFC', overflow: 'hidden', maxHeight: '92vh' },
+        },
       }}
     >
-      <CardContent sx={{ p: { xs: 2, md: 3 } }}>
-        {/* Header Bar */}
-        <Box
-          sx={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            mb: 3,
-            flexWrap: 'wrap',
-            gap: 2,
-          }}
+      {/* Clean Modal Header — X close button only */}
+      <div className="bg-white border-b border-slate-200 px-6 py-4 flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-[17px] font-bold text-slate-900">
+            {initialData ? `Edit Purchase Order — ${initialData.poNumber}` : 'New Purchase Order'}
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Running PO ID is auto-generated in sequence. Select Vendor Master details and enter line items.
+          </p>
+        </div>
+        <IconButton
+          size="small"
+          onClick={onClose}
+          disabled={isSaving}
+          sx={{ border: '1px solid #E2E8F0', color: '#64748B', width: 32, height: 32 }}
         >
-          <Box>
-            <Typography variant="h6" sx={{ fontWeight: 800, color: '#0f172a' }}>
-              {initialData ? 'Edit Purchase Order' : 'Generate New Purchase Order'}
-            </Typography>
-            <Typography variant="body2" sx={{ color: '#64748b' }}>
-              Fill in the order details, verify vendor GST & address, and create the PO document.
-            </Typography>
-          </Box>
+          <X size={16} />
+        </IconButton>
+      </div>
 
-          <Box sx={{ display: 'flex', gap: 1.5 }}>
-            <Button
-              variant="outlined"
-              size="small"
-              onClick={handleReset}
-              startIcon={<RotateCcw size={16} />}
-              sx={{ textTransform: 'none', fontWeight: 600 }}
-            >
-              {initialData ? 'Cancel Edit' : 'Reset Form'}
-            </Button>
-            <Button
-              variant="outlined"
-              color="primary"
-              size="small"
-              onClick={handlePreview}
-              startIcon={<Eye size={16} />}
-              sx={{ textTransform: 'none', fontWeight: 600 }}
-            >
-              Preview PDF
-            </Button>
-          </Box>
-        </Box>
+      <DialogContent sx={{ p: '20px 24px', overflowY: 'auto' }}>
+        <div className="flex flex-col gap-4">
+          {formError && (
+            <Alert severity="error" onClose={() => setFormError('')} sx={{ borderRadius: '10px' }}>
+              {formError}
+            </Alert>
+          )}
 
-        {formError && (
-          <Alert severity="error" sx={{ mb: 3 }} onClose={() => setFormError('')}>
-            {formError}
-          </Alert>
-        )}
+          {/* Section 1: Vendor Master Details */}
+          <section className="rounded-xl border border-slate-200 bg-white p-4">
+            <div className="flex items-center justify-between pb-2.5 mb-3.5 border-b border-slate-100">
+              <h3 className="text-[13.5px] font-bold text-slate-900">1. Vendor Master Details</h3>
+              <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-md">
+                Fetched from Vendor Master
+              </span>
+            </div>
 
-        {/* Section 1: Vendor Selection & Master Details */}
-        <Box
-          sx={{
-            p: 2.5,
-            mb: 3,
-            bgcolor: '#f8fafc',
-            borderRadius: 2.5,
-            border: '1px solid #e2e8f0',
-          }}
-        >
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-            <Building2 size={18} color="#0F172A" />
-            <Typography sx={{ fontWeight: 700, fontSize: '0.95rem', color: '#1e293b' }}>
-              Vendor Master Details
-            </Typography>
-            <Chip
-              label="Auto-Fetched From Vendor Master"
-              size="small"
-              sx={{
-                bgcolor: '#f1f5f9',
-                color: '#334155',
-                border: '1px solid #e2e8f0',
-                fontWeight: 700,
-                fontSize: '0.7rem',
-                height: 22,
-              }}
-            />
-          </Box>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="flex flex-col gap-1">
+                <span className={labelCls}>Select Company / Vendor *</span>
+                <Autocomplete
+                  options={vendors}
+                  loading={loadingVendors}
+                  value={selectedVendor}
+                  onChange={(_, newValue) => handleVendorSelect(newValue)}
+                  getOptionLabel={(option) => `${option.vendorName} (${option.vendorCode})`}
+                  renderOption={(props, option) => (
+                    <li {...props} key={option.id}>
+                      <div className="py-0.5">
+                        <div className="text-xs font-bold text-slate-900">{option.vendorName}</div>
+                        <div className="text-[11px] text-slate-500">
+                          {option.vendorCode} {option.gstNumber ? `• GST: ${option.gstNumber}` : ''}
+                        </div>
+                      </div>
+                    </li>
+                  )}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      size="small"
+                      placeholder={loadingVendors ? 'Loading vendors...' : 'Search Vendor Master...'}
+                      sx={{
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: '8px',
+                          fontSize: '13px',
+                          bgcolor: '#FFFFFF',
+                          '& fieldset': { borderColor: '#E2E8F0' },
+                          '&:hover fieldset': { borderColor: '#94A3B8' },
+                          '&.Mui-focused fieldset': { borderColor: '#0F172A', borderWidth: '1px' },
+                        },
+                        '& .MuiOutlinedInput-input': { py: '6.5px !important' },
+                      }}
+                    />
+                  )}
+                />
+              </div>
 
-          <Grid container spacing={2}>
-            {/* Vendor Select Dropdown */}
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Autocomplete
-                options={vendors}
-                getOptionLabel={(option) =>
-                  `${option.vendorName} (${option.vendorCode || 'No Code'})`
-                }
-                value={selectedVendor}
-                onChange={(_, val) => handleVendorSelect(val)}
-                loading={loadingVendors}
-                renderInput={(params) => (
-                  <TextField
-                    {...params}
-                    label="Select Company / Vendor *"
-                    placeholder="Search vendor name or code..."
-                    size="small"
+              <label className="flex flex-col gap-1">
+                <span className={labelCls}>Company Name (On PDF) *</span>
+                <input
+                  type="text"
+                  required
+                  value={formData.vendorName}
+                  onChange={(e) => setFormData({ ...formData, vendorName: e.target.value })}
+                  placeholder="Company name printed on PO"
+                  className={inputCls}
+                />
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <span className={labelCls}>Vendor GST No.</span>
+                <input
+                  type="text"
+                  value={formData.vendorGst}
+                  onChange={(e) => setFormData({ ...formData, vendorGst: e.target.value.toUpperCase() })}
+                  placeholder="e.g. 29AACCM6499G1ZX"
+                  className={`${inputCls} font-mono uppercase`}
+                />
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <span className={labelCls}>Company Address</span>
+                <input
+                  type="text"
+                  value={formData.vendorAddress}
+                  onChange={(e) => setFormData({ ...formData, vendorAddress: e.target.value })}
+                  placeholder="Address line, city, state, pincode..."
+                  className={inputCls}
+                />
+              </label>
+            </div>
+          </section>
+
+          {/* Section 2: Purchase Order Information */}
+          <section className="rounded-xl border border-slate-200 bg-white p-4">
+            <h3 className="text-[13.5px] font-bold text-slate-900 pb-2.5 mb-3.5 border-b border-slate-100">
+              2. Purchase Order Information
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <label className="flex flex-col gap-1">
+                <span className={labelCls}>Purchase Order No. (Running ID) *</span>
+                <input
+                  type="text"
+                  readOnly
+                  value={formData.poNumber}
+                  className={`${inputCls} font-mono font-bold bg-slate-50 text-slate-900`}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className={labelCls}>Date *</span>
+                <input
+                  type="text"
+                  required
+                  value={formData.date}
+                  onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                  placeholder="DD/MM/YYYY"
+                  className={inputCls}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className={labelCls}>Your Quotation Ref</span>
+                <input
+                  type="text"
+                  value={formData.quotationRef}
+                  onChange={(e) => setFormData({ ...formData, quotationRef: e.target.value })}
+                  placeholder="e.g. By Telephonic"
+                  className={inputCls}
+                />
+              </label>
+            </div>
+          </section>
+
+          {/* Section 3: Line Items */}
+          <section className="rounded-xl border border-slate-200 bg-white p-4">
+            <div className="flex items-center justify-between pb-2.5 mb-3.5 border-b border-slate-100">
+              <h3 className="text-[13.5px] font-bold text-slate-900">3. Line Items</h3>
+              <Button
+                type="button"
+                variant="outlined"
+                size="small"
+                startIcon={<Plus size={14} />}
+                onClick={addItemRow}
+                sx={{
+                  textTransform: 'none',
+                  borderRadius: '8px',
+                  fontWeight: 600,
+                  fontSize: '0.78rem',
+                  color: '#0F172A',
+                  borderColor: '#CBD5E1',
+                }}
+              >
+                Add Item
+              </Button>
+            </div>
+
+            <div className="overflow-x-auto rounded-lg border border-slate-200">
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
+                    <th className="px-2.5 py-2 border-r border-slate-200 text-center w-12">SI.No</th>
+                    <th className="px-3 py-2 border-r border-slate-200">Description *</th>
+                    <th className="px-3 py-2 border-r border-slate-200 text-right w-28">Qty *</th>
+                    <th className="px-3 py-2 border-r border-slate-200 text-right w-32">Rate / Unit *</th>
+                    <th className="px-3 py-2 border-r border-slate-200 text-right w-32">Amount</th>
+                    <th className="px-2 py-2 w-10" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {formData.items.map((item, index) => (
+                    <tr key={item.id || index} className="border-b border-slate-100 last:border-b-0">
+                      <td className="px-2.5 py-2 border-r border-slate-100 text-center text-xs font-semibold text-slate-500">
+                        {item.siNo || index + 1}
+                      </td>
+                      <td className="px-2 py-1.5 border-r border-slate-100">
+                        <input
+                          type="text"
+                          placeholder="e.g. Silicon 2202"
+                          value={item.description}
+                          onChange={(e) => handleItemChange(index, 'description', e.target.value)}
+                          className="w-full h-8 px-2.5 rounded-[6px] border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-slate-900"
+                        />
+                      </td>
+                      <td className="px-2 py-1.5 border-r border-slate-100">
+                        <input
+                          type="number"
+                          step="any"
+                          value={item.quantity === 0 && !item.description ? '' : item.quantity}
+                          onChange={(e) =>
+                            handleItemChange(
+                              index,
+                              'quantity',
+                              e.target.value === '' ? '' : parseFloat(e.target.value) || 0
+                            )
+                          }
+                          className="w-full h-8 px-2 rounded-[6px] border border-slate-200 bg-white text-xs text-right font-mono text-slate-900 focus:outline-none focus:border-slate-900"
+                        />
+                      </td>
+                      <td className="px-2 py-1.5 border-r border-slate-100">
+                        <input
+                          type="number"
+                          step="any"
+                          value={item.rate === 0 && !item.description ? '' : item.rate}
+                          onChange={(e) =>
+                            handleItemChange(
+                              index,
+                              'rate',
+                              e.target.value === '' ? '' : parseFloat(e.target.value) || 0
+                            )
+                          }
+                          className="w-full h-8 px-2 rounded-[6px] border border-slate-200 bg-white text-xs text-right font-mono text-slate-900 focus:outline-none focus:border-slate-900"
+                        />
+                      </td>
+                      <td className="px-3 py-2 border-r border-slate-100 text-right text-xs font-bold font-mono text-slate-900 whitespace-nowrap">
+                        ₹ {Number(item.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </td>
+                      <td className="px-1.5 py-1.5 text-center">
+                        <button
+                          type="button"
+                          disabled={formData.items.length <= 1}
+                          onClick={() => removeItemRow(index)}
+                          className="p-1 text-slate-400 hover:text-rose-600 disabled:opacity-30 cursor-pointer"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Totals Summary Strip */}
+            <div className="mt-3.5 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-4 text-slate-600">
+                <span>
+                  Subtotal: <strong className="text-slate-900 font-mono">₹{computedTotals.subTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                </span>
+                {computedTotals.taxPercent > 0 && (
+                  <span>
+                    GST ({computedTotals.taxPercent}%):{' '}
+                    <strong className="text-emerald-700 font-mono">
+                      +₹{computedTotals.taxAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </strong>
+                  </span>
+                )}
+                {computedTotals.taxPercent > 0 && (
+                  <FormControlLabel
+                    sx={{ m: 0 }}
+                    control={
+                      <Checkbox
+                        size="small"
+                        checked={Boolean(computedTotals.includeGstInTotal)}
+                        onChange={(e) =>
+                          setFormData((prev) => ({ ...prev, includeGstInTotal: e.target.checked }))
+                        }
+                      />
+                    }
+                    label={
+                      <Typography sx={{ fontSize: '0.75rem', color: '#64748B' }}>
+                        Include {computedTotals.taxPercent}% GST in Total
+                      </Typography>
+                    }
                   />
                 )}
-              />
-            </Grid>
+              </div>
 
-            {/* Company Name Editable Display */}
-            <Grid size={{ xs: 12, md: 6 }}>
-              <TextField
-                label="Company Name (On PDF) *"
-                fullWidth
-                size="small"
-                value={formData.vendorName}
-                onChange={(e) => setFormData({ ...formData, vendorName: e.target.value })}
-                placeholder="e.g. OSWAL MINERALS PRIVATE LIMITED"
-                helperText="Company name as printed on the Purchase Order"
-              />
-            </Grid>
+              <div className="px-3.5 py-1.5 rounded-lg bg-slate-900 text-white font-bold text-sm font-mono">
+                Total: ₹{computedTotals.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
+            </div>
+          </section>
 
-            {/* Fetched GST Number */}
-            <Grid size={{ xs: 12, md: 4 }}>
-              <TextField
-                label="Vendor GST No."
-                fullWidth
-                size="small"
-                value={formData.vendorGst}
-                onChange={(e) => setFormData({ ...formData, vendorGst: e.target.value })}
-                placeholder="e.g. 29AACCM6499G1ZX"
-                helperText="Fetched from Vendor Master (Editable)"
-                InputProps={{
-                  startAdornment: formData.vendorGst ? (
-                    <CheckCircle2 size={16} color="#16a34a" style={{ marginRight: 6 }} />
-                  ) : undefined,
-                }}
-              />
-            </Grid>
-
-            {/* Fetched Company Address */}
-            <Grid size={{ xs: 12, md: 8 }}>
-              <TextField
-                label="Company Address (Fetched from Master)"
-                fullWidth
-                size="small"
-                multiline
-                rows={2}
-                value={formData.vendorAddress}
-                onChange={(e) => setFormData({ ...formData, vendorAddress: e.target.value })}
-                placeholder="Address line, city, state, pincode..."
-                helperText="Fetched address will appear under the company name in the PDF TO section"
-              />
-            </Grid>
-          </Grid>
-        </Box>
-
-        {/* Section 2: PO Header Metadata */}
-        <Box sx={{ mb: 3 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: '0.95rem', color: '#1e293b', mb: 2 }}>
-            Purchase Order Information
-          </Typography>
-          <Grid container spacing={2}>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <TextField
-                label="Purchase Order No. *"
-                fullWidth
-                size="small"
-                value={formData.poNumber}
-                onChange={(e) => setFormData({ ...formData, poNumber: e.target.value })}
-                placeholder="e.g. SJMW/023/26-27"
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <TextField
-                label="Date *"
-                fullWidth
-                size="small"
-                value={formData.date}
-                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                placeholder="DD/MM/YYYY"
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <TextField
-                label="Your Quotation Ref"
-                fullWidth
-                size="small"
-                value={formData.quotationRef}
-                onChange={(e) => setFormData({ ...formData, quotationRef: e.target.value })}
-                placeholder="e.g. By Telephonic"
-              />
-            </Grid>
-          </Grid>
-        </Box>
-
-        {/* Section 3: Items Table */}
-        <Box sx={{ mb: 3 }}>
-          <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              mb: 1.5,
-            }}
-          >
-            <Typography sx={{ fontWeight: 700, fontSize: '0.95rem', color: '#1e293b' }}>
-              Line Items
-            </Typography>
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<Plus size={16} />}
-              onClick={addItemRow}
-              sx={{ textTransform: 'none', fontWeight: 600 }}
-            >
-              Add Item Row
-            </Button>
-          </Box>
-
-          <TableContainer
-            component={Paper}
-            variant="outlined"
-            sx={{ borderRadius: 2, overflow: 'hidden', borderColor: '#cbd5e1' }}
-          >
-            <Table
-              size="small"
-              sx={{
-                borderCollapse: 'collapse',
-                '& th, & td': {
-                  borderRight: '1px solid #e2e8f0',
-                  borderBottom: '1px solid #e2e8f0',
-                },
-                '& th:last-child, & td:last-child': {
-                  borderRight: 'none',
-                },
-              }}
-            >
-              <TableHead sx={{ bgcolor: '#f1f5f9' }}>
-                <TableRow>
-                  <TableCell
-                    sx={{ width: 60, fontWeight: 700, fontSize: '0.8rem', color: '#475569' }}
-                    align="center"
-                  >
-                    SI.NO
-                  </TableCell>
-                  <TableCell
-                    sx={{ fontWeight: 700, fontSize: '0.8rem', color: '#475569' }}
-                  >
-                    DESCRIPTION *
-                  </TableCell>
-                  <TableCell
-                    sx={{ width: 140, fontWeight: 700, fontSize: '0.8rem', color: '#475569' }}
-                    align="right"
-                  >
-                    QUANTITY *
-                  </TableCell>
-                  <TableCell
-                    sx={{ width: 140, fontWeight: 700, fontSize: '0.8rem', color: '#475569' }}
-                    align="right"
-                  >
-                    RATE / UNIT *
-                  </TableCell>
-                  <TableCell
-                    sx={{ width: 140, fontWeight: 700, fontSize: '0.8rem', color: '#475569' }}
-                    align="right"
-                  >
-                    AMOUNT
-                  </TableCell>
-                  <TableCell sx={{ width: 50 }} align="center" />
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {formData.items.map((item, index) => (
-                  <TableRow key={item.id || index} hover>
-                    <TableCell align="center" sx={{ fontWeight: 600, color: '#64748b' }}>
-                      {item.siNo || index + 1}
-                    </TableCell>
-                    <TableCell>
-                      <TextField
-                        fullWidth
-                        size="small"
-                        placeholder="e.g. Silicone 2202"
-                        value={item.description}
-                        onChange={(e) => handleItemChange(index, 'description', e.target.value)}
-                        variant="standard"
-                        InputProps={{ disableUnderline: true }}
-                        sx={{
-                          p: 0.5,
-                          bgcolor: '#ffffff',
-                          borderRadius: 1,
-                          border: '1px solid #cbd5e1',
-                          px: 1,
-                        }}
-                      />
-                    </TableCell>
-                    <TableCell align="right">
-                      <TextField
-                        type="number"
-                        size="small"
-                        value={item.quantity === 0 && !item.description ? '' : item.quantity}
-                        onChange={(e) =>
-                          handleItemChange(
-                            index,
-                            'quantity',
-                            e.target.value === '' ? '' : parseFloat(e.target.value) || 0
-                          )
-                        }
-                        variant="standard"
-                        InputProps={{ disableUnderline: true }}
-                        sx={{
-                          p: 0.5,
-                          bgcolor: '#ffffff',
-                          borderRadius: 1,
-                          border: '1px solid #cbd5e1',
-                          px: 1,
-                          width: '100%',
-                          '& input': { textAlign: 'right' },
-                        }}
-                      />
-                    </TableCell>
-                    <TableCell align="right">
-                      <TextField
-                        type="number"
-                        size="small"
-                        value={item.rate === 0 && !item.description ? '' : item.rate}
-                        onChange={(e) =>
-                          handleItemChange(
-                            index,
-                            'rate',
-                            e.target.value === '' ? '' : parseFloat(e.target.value) || 0
-                          )
-                        }
-                        variant="standard"
-                        InputProps={{ disableUnderline: true }}
-                        sx={{
-                          p: 0.5,
-                          bgcolor: '#ffffff',
-                          borderRadius: 1,
-                          border: '1px solid #cbd5e1',
-                          px: 1,
-                          width: '100%',
-                          '& input': { textAlign: 'right' },
-                        }}
-                      />
-                    </TableCell>
-                    <TableCell align="right" sx={{ fontWeight: 700, color: '#0f172a' }}>
-                      ₹ {Number(item.amount || 0).toLocaleString('en-IN', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </TableCell>
-                    <TableCell align="center">
-                      <Tooltip title="Remove row">
-                        <span>
-                          <IconButton
-                            size="small"
-                            color="error"
-                            disabled={formData.items.length <= 1}
-                            onClick={() => removeItemRow(index)}
-                          >
-                            <Trash2 size={16} />
-                          </IconButton>
-                        </span>
-                      </Tooltip>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
-
-          {/* Table Footer Totals Breakdown */}
-          <Box
-            sx={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'flex-end',
-              mt: 2,
-              gap: 1,
-              bgcolor: '#f8fafc',
-              p: 2.5,
-              borderRadius: 2.5,
-              border: '1px solid #e2e8f0',
-            }}
-          >
-            <Box
-              sx={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                width: { xs: '100%', sm: 360 },
-              }}
-            >
-              <Typography sx={{ fontWeight: 600, color: '#64748b', fontSize: '0.9rem' }}>
-                Subtotal (Items Total):
-              </Typography>
-              <Typography sx={{ fontWeight: 700, color: '#0f172a', fontFamily: 'monospace' }}>
-                ₹ {computedTotals.subTotal.toLocaleString('en-IN', {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </Typography>
-            </Box>
-
-            {computedTotals.taxPercent > 0 && (
-              <Box
-                sx={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  width: { xs: '100%', sm: 360 },
-                }}
-              >
-                <Typography sx={{ fontWeight: 600, color: '#64748b', fontSize: '0.9rem' }}>
-                  GST Tax ({computedTotals.taxPercent}%):
-                </Typography>
-                <Typography sx={{ fontWeight: 700, color: '#16a34a', fontFamily: 'monospace' }}>
-                  + ₹ {computedTotals.taxAmount.toLocaleString('en-IN', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </Typography>
-              </Box>
-            )}
-
-            <Divider sx={{ width: { xs: '100%', sm: 360 }, my: 0.5 }} />
-
-            <Box
-              sx={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                width: { xs: '100%', sm: 360 },
-              }}
-            >
-              <Typography sx={{ fontWeight: 800, color: '#0f172a', fontSize: '1rem' }}>
-                Total Order Value:
-              </Typography>
-              <Typography
-                sx={{
-                  fontWeight: 900,
-                  color: '#0F172A',
-                  fontSize: '1.3rem',
-                  fontFamily: 'monospace',
-                }}
-              >
-                ₹ {computedTotals.totalAmount.toLocaleString('en-IN', {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </Typography>
-            </Box>
-
-            {computedTotals.taxPercent > 0 && (
-              <Box sx={{ display: 'flex', alignItems: 'center', mt: 0.5 }}>
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      size="small"
-                      checked={Boolean(computedTotals.includeGstInTotal)}
-                      onChange={(e) =>
-                        setFormData((prev) => ({ ...prev, includeGstInTotal: e.target.checked }))
-                      }
-                    />
+          {/* Section 4: Terms & Conditions */}
+          <section className="rounded-xl border border-slate-200 bg-white p-4">
+            <h3 className="text-[13.5px] font-bold text-slate-900 pb-2.5 mb-3.5 border-b border-slate-100">
+              4. Terms &amp; Conditions
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <label className="flex flex-col gap-1">
+                <span className={labelCls}>Payment Terms</span>
+                <input
+                  type="text"
+                  value={formData.terms.paymentTerms}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      terms: { ...formData.terms, paymentTerms: e.target.value },
+                    })
                   }
-                  label={
-                    <Typography sx={{ fontSize: '0.8rem', color: '#64748b' }}>
-                      Add {computedTotals.taxPercent}% GST to Grand Total
-                    </Typography>
-                  }
+                  placeholder="45 Days"
+                  className={inputCls}
                 />
-              </Box>
-            )}
-          </Box>
-        </Box>
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className={labelCls}>GST Tax</span>
+                <input
+                  type="text"
+                  value={formData.terms.gstTax}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      terms: { ...formData.terms, gstTax: e.target.value },
+                    })
+                  }
+                  placeholder="18% Extra"
+                  className={inputCls}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className={labelCls}>Delivery</span>
+                <input
+                  type="text"
+                  value={formData.terms.delivery}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      terms: { ...formData.terms, delivery: e.target.value },
+                    })
+                  }
+                  placeholder="IMMEDIATE."
+                  className={inputCls}
+                />
+              </label>
+            </div>
+          </section>
+        </div>
+      </DialogContent>
 
-        <Divider sx={{ my: 3 }} />
-
-        {/* Section 4: Terms & Conditions */}
-        <Box sx={{ mb: 3 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: '0.95rem', color: '#1e293b', mb: 2 }}>
-            Terms & Conditions
-          </Typography>
-          <Grid container spacing={2}>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <TextField
-                label="Payment Terms"
-                fullWidth
-                size="small"
-                value={formData.terms.paymentTerms}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    terms: { ...formData.terms, paymentTerms: e.target.value },
-                  })
-                }
-                placeholder="45 Days"
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <TextField
-                label="GST Tax"
-                fullWidth
-                size="small"
-                value={formData.terms.gstTax}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    terms: { ...formData.terms, gstTax: e.target.value },
-                  })
-                }
-                placeholder="18% Extra"
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <TextField
-                label="Delivery"
-                fullWidth
-                size="small"
-                value={formData.terms.delivery}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    terms: { ...formData.terms, delivery: e.target.value },
-                  })
-                }
-                placeholder="IMMEDIATE."
-              />
-            </Grid>
-          </Grid>
-        </Box>
-
-        {/* Submit Actions */}
-        <Box
+      {/* Modal Footer */}
+      <div className="bg-white border-t border-slate-200 px-6 py-3.5 flex flex-wrap items-center justify-between gap-2.5">
+        <Button
+          type="button"
+          variant="outlined"
+          disabled={isSaving}
+          startIcon={<Eye size={14} />}
+          onClick={handlePreview}
           sx={{
-            display: 'flex',
-            justifyContent: 'flex-end',
-            gap: 2,
-            pt: 2,
-            borderTop: '1px solid #f1f5f9',
-            flexWrap: 'wrap',
+            textTransform: 'none',
+            borderRadius: '10px',
+            fontWeight: 600,
+            color: '#0F172A',
+            borderColor: '#CBD5E1',
           }}
         >
-          <Button
-            variant="outlined"
-            color="primary"
-            disabled={isSaving}
-            onClick={() => handleSubmit(false)}
-            startIcon={isSaving ? <CircularProgress size={16} /> : <Save size={18} />}
-            sx={{ fontWeight: 700, textTransform: 'none', px: 3, py: 1 }}
-          >
-            {initialData ? 'Update PO Only' : 'Save PO to Firebase'}
-          </Button>
+          Preview PDF
+        </Button>
 
+        <div className="flex items-center gap-2.5">
           <Button
+            type="button"
+            variant="outlined"
+            disabled={isSaving}
+            onClick={onClose}
+            sx={{
+              textTransform: 'none',
+              borderRadius: '10px',
+              fontWeight: 600,
+              color: '#0F172A',
+              borderColor: '#CBD5E1',
+            }}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="outlined"
+            disabled={isSaving}
+            startIcon={isSaving ? <CircularProgress size={14} /> : <Save size={14} />}
+            onClick={() => handleSubmit(false)}
+            sx={{
+              textTransform: 'none',
+              borderRadius: '10px',
+              fontWeight: 600,
+              color: '#0F172A',
+              borderColor: '#CBD5E1',
+            }}
+          >
+            {initialData ? 'Update Only' : 'Save Only'}
+          </Button>
+          <Button
+            type="button"
             variant="contained"
             disabled={isSaving}
+            startIcon={isSaving ? <CircularProgress size={14} color="inherit" /> : <FileDown size={15} />}
             onClick={() => handleSubmit(true)}
-            startIcon={isSaving ? <CircularProgress size={16} color="inherit" /> : <FileDown size={18} />}
             sx={{
-              fontWeight: 700,
               textTransform: 'none',
-              px: 3,
-              py: 1,
+              borderRadius: '10px',
+              fontWeight: 700,
               bgcolor: '#0B0F17',
               '&:hover': { bgcolor: '#1E293B' },
             }}
           >
             {initialData ? 'Update & Download PDF' : 'Save & Download PDF'}
           </Button>
-        </Box>
-      </CardContent>
-    </Card>
+        </div>
+      </div>
+    </Dialog>
   );
 };

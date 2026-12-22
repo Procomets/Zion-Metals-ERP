@@ -52,22 +52,7 @@ export interface QualityControlEntry {
   updatedAt: Timestamp;
 }
 
-// ─── Notification Document (Firestore: notifications collection) ──────────────
-export interface QCNotification {
-  id: string;
-  alloyType: string;
-  createdAt: Timestamp;
-  heatNo: string;
-  isRead: boolean;
-  message: string;
-  productionLedgerId: string;
-  referenceId: string;
-  targetRole: string;
-  type: string;
-}
-
 export interface CreateQCEntryInput {
-  notificationId?: string;
   productionId?: string;
   heatNo: string;
   productionLedgerId: string;

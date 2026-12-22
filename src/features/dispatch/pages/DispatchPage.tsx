@@ -6,7 +6,7 @@ import {
   InputLabel, Chip, InputAdornment, useTheme, useMediaQuery,
 } from '@mui/material';
 import {
-  Truck, Plus, Edit2, Trash2, RefreshCw, Search,
+  Truck, Plus, Trash2, RefreshCw, Search,
   ChevronLeft, ChevronRight, ArrowUpDown, Package,
   User, Car, FileText, X, AlertTriangle, Weight,
   Hash, Building2, Maximize2, Minimize2, ArrowLeft,
@@ -1491,9 +1491,11 @@ export default function DispatchPage({ readOnly = false, noDelete = false }: { r
         </Box>
         <Box sx={{ display: 'flex', gap: 1, width: { xs: '100%', sm: 'auto' }, alignItems: 'center' }}>
           <Tooltip title="Refresh">
-            <IconButton onClick={load} disabled={loading} sx={{ border: '1px solid #e2e8f0', borderRadius: 2 }}>
-              <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-            </IconButton>
+            <span style={{ display: 'inline-flex' }}>
+              <IconButton onClick={load} disabled={loading} sx={{ border: '1px solid #e2e8f0', borderRadius: 2 }}>
+                <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+              </IconButton>
+            </span>
           </Tooltip>
           <ExportExcelButton
             onClick={handleExportExcel}

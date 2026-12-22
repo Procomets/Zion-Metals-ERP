@@ -6,7 +6,7 @@ import {
   FormControl, InputLabel, TextField, useTheme, useMediaQuery
 } from '@mui/material';
 import {
-  Search, Plus, Trash2, RefreshCw,
+  Search, Plus, RefreshCw,
   ArrowUpDown, ChevronLeft, ChevronRight, X, Maximize2, Minimize2
 } from 'lucide-react';
 import { Timestamp } from 'firebase/firestore';
@@ -586,9 +586,11 @@ const CostLedgerPage = ({ productionManager = false }: Props) => {
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">
           <div className="flex items-center gap-2 self-start sm:self-auto">
             <Tooltip title="Refresh Ledger">
-              <IconButton onClick={loadData} disabled={loading} className="bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 rounded-lg p-2.5">
-                <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
-              </IconButton>
+              <span style={{ display: 'inline-flex' }}>
+                <IconButton onClick={loadData} disabled={loading} className="bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 rounded-lg p-2.5">
+                  <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
+                </IconButton>
+              </span>
             </Tooltip>
           </div>
           <ExportExcelButton

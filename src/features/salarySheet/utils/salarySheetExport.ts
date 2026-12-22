@@ -1,7 +1,7 @@
-﻿import ExcelJS from 'exceljs';
+import ExcelJS from 'exceljs';
 import { format, getDaysInMonth, isSunday } from 'date-fns';
 import type { Employee } from '../../employeeMaster/types/employee';
-import type { AttendanceRecord } from '../../attendance/types/attendance';
+import { getAttendanceDayWeight, type AttendanceRecord } from '../../attendance/types/attendance';
 import type { SalaryRecord } from '../types/salarySheet';
 
 const DARK_BLUE = 'FF002060';
@@ -91,10 +91,10 @@ export const exportMonthlySalaryToExcel = async (
     const rowState = editableRows[emp.employeeId] || {};
     const salary = (parseFloat(String(emp.monthlyIncome || 0)) || 0) + (rowState.hike || 0);
     const empAtt = attendanceRecords.filter(r => r.employeeId === emp.employeeId);
-    const noOfPresent = empAtt.filter(r => r.status === 'Present' || r.status === 'N').length;
+    const noOfPresent = empAtt.reduce((sum, r) => sum + getAttendanceDayWeight(r.status), 0);
     const noOfLeave = Math.max(0, noOfDays - noOfPresent);
     const paidLeave = Math.min(noOfLeave, 2);
-    const paidDays = Math.min(noOfDays, noOfPresent + paidLeave);
+    const paidDays = noOfPresent > noOfDays ? noOfPresent : Math.min(noOfDays, noOfPresent + paidLeave);
 
     const row = ws.getRow(rowNum);
     
@@ -212,15 +212,14 @@ export const exportFifteenDaysSalaryToExcel = async (
   employees: Employee[],
   attendanceRecords: AttendanceRecord[],
   currentMonth: Date,
-  period: 'first15' | 'next15',
-  editableRows: Record<string, { previousHolding: number, holdingAmount: number }>,
-  commissionRate: number
+  period: 'first15' | 'next15' | 'full30',
+  editableRows: Record<string, { previousHolding: number, holdingAmount: number }>
 ) => {
   const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet('15 Days Salary');
+  const ws = wb.addWorksheet('Labour Wages');
 
   const daysInMonth = getDaysInMonth(currentMonth);
-  const startDay = period === 'first15' ? 1 : 16;
+  const startDay = period === 'next15' ? 16 : 1;
   const endDay = period === 'first15' ? 15 : daysInMonth;
   const dates: Date[] = [];
   for (let i = startDay; i <= endDay; i++) {
@@ -277,10 +276,12 @@ export const exportFifteenDaysSalaryToExcel = async (
       const dateStr = format(d, 'yyyy-MM-dd');
       const attRecord = attendanceRecords.find(r => r.employeeId === emp.employeeId && r.date === dateStr);
       let val = '-';
-      if (attRecord?.status === 'Present') { val = 'P'; presentCount++; }
-      else if (attRecord?.status === 'N') { val = 'N'; presentCount++; }
+      if (attRecord?.status === 'Present') { val = 'P'; }
+      else if (attRecord?.status === 'HF') { val = 'HF'; }
+      else if (attRecord?.status === 'N') { val = 'N'; }
       else if (attRecord?.status === 'Absent') { val = 'AB'; }
-      else if (attRecord?.status === 'P/N') { val = 'P/N'; presentCount += 2; }
+      else if (attRecord?.status === 'P/N') { val = 'P/N'; }
+      presentCount += getAttendanceDayWeight(attRecord?.status);
       
       row.getCell(3 + i).value = val;
     }
@@ -291,17 +292,30 @@ export const exportFifteenDaysSalaryToExcel = async (
     const payableCol = 6 + dates.length;
     const holdAmountCol = 7 + dates.length;
 
-    // Convert col index to Excel col letter (e.g. 18 -> R)
-    const getColStr = (c: number) => String.fromCharCode(64 + c);
-    const tpChar = getColStr(totalPresentCol);
+    // Convert 1-based column index to Excel column letters (supports AA, AB... for 30-day sheets)
+    const getColStr = (col: number) => {
+      let s = '';
+      let n = col;
+      while (n > 0) {
+        const rem = (n - 1) % 26;
+        s = String.fromCharCode(65 + rem) + s;
+        n = Math.floor((n - 1) / 26);
+      }
+      return s;
+    };
+    const wagesPer = parseFloat(String(emp.dailyWages || 0)) || 0;
+    const netAmount = wagesPer * presentCount;
     const naChar = getColStr(netAmountCol);
     const phChar = getColStr(prevHoldingCol);
     const hmChar = getColStr(holdAmountCol);
 
     row.getCell(totalPresentCol).value = presentCount;
-    row.getCell(netAmountCol).value = { formula: `${tpChar}${rowNum}*${commissionRate}`, result: presentCount * commissionRate };
+    row.getCell(netAmountCol).value = netAmount;
     row.getCell(prevHoldingCol).value = rowState.previousHolding || 0;
-    row.getCell(payableCol).value = { formula: `${naChar}${rowNum}+${phChar}${rowNum}-${hmChar}${rowNum}`, result: 0 };
+    row.getCell(payableCol).value = {
+      formula: `${naChar}${rowNum}+${phChar}${rowNum}-${hmChar}${rowNum}`,
+      result: netAmount + (rowState.previousHolding || 0) - (rowState.holdingAmount || 0),
+    };
     row.getCell(holdAmountCol).value = rowState.holdingAmount || 0;
 
     for (let c = 1; c <= dates.length + 7; c++) {
@@ -322,7 +336,16 @@ export const exportFifteenDaysSalaryToExcel = async (
   fRow.getCell(2).value = 'TOTAL';
   fRow.getCell(2).font = BOLD_BLACK;
   
-  const getColStr = (c: number) => String.fromCharCode(64 + c);
+  const getColStr = (col: number) => {
+    let s = '';
+    let n = col;
+    while (n > 0) {
+      const rem = (n - 1) % 26;
+      s = String.fromCharCode(65 + rem) + s;
+      n = Math.floor((n - 1) / 26);
+    }
+    return s;
+  };
   const startR = 3;
   const endR = rowNum - 1;
 

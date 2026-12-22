@@ -11,7 +11,6 @@ import {
   TableHead,
   TableRow,
   Chip,
-  IconButton,
   TextField,
   MenuItem,
   Grid,
@@ -21,7 +20,7 @@ import {
   DialogContentText,
   DialogActions,
 } from '@mui/material';
-import { Plus, Edit, Trash2, Eye } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import type { Employee, EmployeeType, EmploymentStatus } from '../types/employee';
 import { getEmployees, addEmployee, updateEmployee, deleteEmployee, updateEmployeeStatus } from '../services/employeeService';

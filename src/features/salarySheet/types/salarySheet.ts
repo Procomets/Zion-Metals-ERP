@@ -4,7 +4,7 @@ export interface SalaryRecord {
   id?: string;
   employeeId: string;
   monthYear: string; // YYYY-MM
-  period?: 'monthly' | 'first15' | 'next15'; // Default to monthly if undefined
+  period?: 'monthly' | 'first15' | 'next15' | 'full30'; // Default to monthly if undefined
   
   // User Editable Fields
   asOnDateSalary?: number; // For "As on 31-3-26" column

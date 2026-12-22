@@ -286,70 +286,6 @@
   max-width: 440px;
 }
 
-.zm-hero__search-widget {
-  max-width: 500px;
-  width: 100%;
-  filter: drop-shadow(0 16px 34px rgba(7, 24, 46, 0.26));
-}
-
-.zm-hero__search-tab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  background: #ffffff;
-  padding: 11px 22px 6px;
-  border-radius: 18px 18px 0 0;
-}
-
-.zm-hero__search-tab span {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--zm-ink);
-}
-
-.zm-hero__search-tab::after {
-  content: '';
-  position: absolute;
-  right: -18px;
-  bottom: 0;
-  width: 18px;
-  height: 18px;
-  background: radial-gradient(circle at 100% 0%, transparent 17.5px, #ffffff 18px);
-  pointer-events: none;
-}
-
-.zm-hero__search-body {
-  background: #ffffff;
-  border-radius: 0 20px 20px 20px;
-  padding: 12px 14px 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.zm-hero__search-input {
-  flex: 1;
-  min-width: 0;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
-  border-radius: var(--zm-radius-pill);
-  padding: 10px 16px;
-  font-size: 0.82rem;
-  color: var(--zm-ink);
-  outline: none;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
-}
-
-.zm-hero__search-input:focus {
-  border-color: var(--zm-sky);
-  background: #ffffff;
-}
-
-.zm-hero__search-btn {
-  padding: 10px 20px;
-  flex-shrink: 0;
-}
-
 /* ── 2. Numbered Alloy Solutions ──────────────────────────── */
 .zm-solutions-section {
   background: linear-gradient(180deg, #ffffff 0%, #f4f4f5 100%);
@@ -470,20 +406,6 @@
   gap: 14px;
 }
 
-.zm-pill-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: #fff1ec;
-  color: var(--zm-sky-dark);
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
 .zm-text-sky {
   color: var(--zm-sky-dark);
 }
@@ -581,19 +503,6 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 14px;
-}
-
-.zm-progress__eyebrow {
-  display: inline-block;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: rgba(217, 70, 30, 0.18);
-  border: 1px solid rgba(240, 116, 78, 0.45);
-  color: #fed7ca;
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .zm-progress__copy {
@@ -843,122 +752,6 @@
   color: var(--zm-muted);
 }
 
-.zm-how__bottom-ingots {
-  margin-top: -68px;
-  max-width: 240px;
-  position: relative;
-  z-index: 1;
-}
-
-.zm-how__bottom-ingots img {
-  width: 100%;
-  height: auto;
-  object-fit: contain;
-  mix-blend-mode: multiply;
-}
-
-/* ── 7. Testimonials Blue Card ────────────────────────────── */
-.zm-centered-header {
-  text-align: center;
-  max-width: 560px;
-  margin: 0 auto 36px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.zm-trust-box {
-  background: linear-gradient(135deg, #d9461e 0%, #b83412 100%);
-  border-radius: var(--zm-radius-xl);
-  padding: 36px;
-}
-
-.zm-trust-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-}
-
-.zm-trust-card {
-  position: relative;
-  border-radius: 18px;
-  overflow: hidden;
-  height: 290px;
-  background: #0f172a;
-}
-
-.zm-trust-card__img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top center;
-}
-
-.zm-trust-card__overlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    to top,
-    rgba(11, 15, 23, 0.88) 0%,
-    rgba(11, 15, 23, 0.1) 55%,
-    transparent 100%
-  );
-}
-
-.zm-trust-card__footer {
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: 16px;
-  z-index: 2;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 10px;
-  color: #ffffff;
-}
-
-.zm-trust-card__footer h4 {
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: #ffffff;
-}
-
-.zm-trust-card__footer span {
-  font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.zm-trust-card__play {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--zm-ink);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.zm-trust-box__cta {
-  display: flex;
-  justify-content: center;
-  margin-top: 24px;
-}
-
-.zm-white-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 22px;
-  border-radius: var(--zm-radius-pill);
-  background: #ffffff;
-  color: var(--zm-ink);
-  font-size: 0.82rem;
-  font-weight: 700;
-}
-
 /* ── 9. Technology & Foundry Solutions (Before Footer) ──── */
 .zm-tech {
   background-color: #ffffff;
@@ -1168,19 +961,6 @@
   border: 1px solid #e2e8f0;
 }
 
-.zm-pillar-card__icon {
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  border: 1.5px solid #fed7ca;
-  background: #fff1ec;
-  color: var(--zm-sky-dark);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
 .zm-pillar-card h3 {
   font-size: 0.96rem;
   font-weight: 700;
@@ -1226,11 +1006,6 @@
     margin-top: 0;
   }
 
-  .zm-how__bottom-ingots {
-    margin-top: 24px;
-  }
-
-  .zm-trust-grid,
   .zm-tech__top,
   .zm-tech__cards,
   .zm-company-split,
@@ -1296,17 +1071,8 @@
     padding: 28px 18px;
   }
 
-  .zm-hero__search-body {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
   .zm-how__steps {
     grid-template-columns: 1fr;
-  }
-
-  .zm-trust-box {
-    padding: 20px;
   }
 
   .zm-progress-card {

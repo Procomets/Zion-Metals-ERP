@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Table,
   TableBody,
@@ -10,9 +10,16 @@ import {
   Box,
   Typography,
   Tooltip,
+  Menu,
+  MenuItem,
 } from '@mui/material';
 import type { Employee } from '../../employeeMaster/types/employee';
-import type { AttendanceRecord, AttendanceStatus } from '../types/attendance';
+import {
+  ATTENDANCE_OPTIONS,
+  getAttendanceDayWeight,
+  type AttendanceRecord,
+  type AttendanceStatus,
+} from '../types/attendance';
 import { useAuth } from '../../../context/AuthContext';
 import { format, getDaysInMonth, isSunday, isToday } from 'date-fns';
 
@@ -21,7 +28,12 @@ interface AttendanceTableProps {
   attendanceRecords: AttendanceRecord[];
   currentMonth: Date; // A date object representing the selected month (usually 1st of month)
   isSettingsBlocked: boolean;
-  onToggleAttendance: (employeeId: string, dateStr: string, currentStatus: AttendanceStatus | null) => Promise<void>;
+  onToggleAttendance: (
+    employeeId: string,
+    dateStr: string,
+    currentStatus: AttendanceStatus | null,
+    explicitStatus?: AttendanceStatus | null
+  ) => Promise<void>;
   searchQuery: string;
 }
 
@@ -62,7 +74,14 @@ const AttendanceTable: React.FC<AttendanceTableProps> = ({
     emp.employeeId.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const handleCellClick = (empId: string, day: number) => {
+  const [menuTarget, setMenuTarget] = useState<{
+    anchorEl: HTMLElement;
+    empId: string;
+    dateStr: string;
+    currentStatus: AttendanceStatus | null;
+  } | null>(null);
+
+  const handleCellClick = (event: React.MouseEvent<HTMLElement>, empId: string, day: number) => {
     const d = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), day);
     const dateStr = format(d, 'yyyy-MM-dd');
     const isTodayDate = isToday(d);
@@ -82,40 +101,32 @@ const AttendanceTable: React.FC<AttendanceTableProps> = ({
       }
     }
 
-    // Find current status
     const record = attendanceRecords.find(r => r.employeeId === empId && r.date === dateStr);
     const currentStatus = record ? record.status : null;
-    onToggleAttendance(empId, dateStr, currentStatus);
+    setMenuTarget({
+      anchorEl: event.currentTarget,
+      empId,
+      dateStr,
+      currentStatus,
+    });
+  };
+
+  const handleSelectStatus = async (status: AttendanceStatus | null) => {
+    if (!menuTarget) return;
+    const { empId, dateStr, currentStatus } = menuTarget;
+    setMenuTarget(null);
+    await onToggleAttendance(empId, dateStr, currentStatus, status);
   };
 
   return (
-    <TableContainer
-      component={Paper}
-      sx={{
-        maxHeight: '70vh',
-        overflow: 'auto',
-        scrollbarWidth: 'thin',
-        scrollbarColor: '#ffffff #f8fafc',
-        '&::-webkit-scrollbar': {
-          width: 8,
-          height: 8,
-        },
-        '&::-webkit-scrollbar-track': {
-          background: '#f8fafc',
-          borderRadius: 4,
-        },
-        '&::-webkit-scrollbar-thumb': {
-          background: '#ffffff',
-          borderRadius: 4,
-          border: '1.5px solid #cbd5e1',
-          boxShadow: '0 1px 2px rgba(0, 0, 0, 0.08)',
-          '&:hover': {
-            background: '#f1f5f9',
-            borderColor: '#94a3b8',
-          },
-        },
-      }}
-    >
+    <Box>
+      <TableContainer
+        component={Paper}
+        sx={{
+          maxHeight: '70vh',
+          overflow: 'auto',
+        }}
+      >
       <Table stickyHeader size="small" sx={{ minWidth: 1200 }}>
         <TableHead>
           <TableRow>
@@ -163,11 +174,7 @@ const AttendanceTable: React.FC<AttendanceTableProps> = ({
                   const dateStr = format(d, 'yyyy-MM-dd');
                   const record = attendanceRecords.find(r => r.employeeId === emp.employeeId && r.date === dateStr);
                   
-                  if (record?.status === 'Present' || record?.status === 'N') {
-                    presentCount++;
-                  } else if (record?.status === 'P/N') {
-                    presentCount += 2;
-                  }
+                  presentCount += getAttendanceDayWeight(record?.status);
 
                   const isSun = isSunday(d);
                   const isTod = isToday(d);
@@ -176,22 +183,11 @@ const AttendanceTable: React.FC<AttendanceTableProps> = ({
                   let textColor = 'inherit';
                   let text = '-';
 
-                  if (record?.status === 'Present') {
-                    bgColor = '#e8f5e9'; // Greenish
-                    textColor = '#2e7d32';
-                    text = 'P';
-                  } else if (record?.status === 'Absent') {
-                    bgColor = '#ffebee'; // Reddish
-                    textColor = '#c62828';
-                    text = 'AB';
-                  } else if (record?.status === 'P/N') {
-                    bgColor = '#f1f5f9';
-                    textColor = '#0F172A';
-                    text = 'P/N';
-                  } else if (record?.status === 'N') {
-                    bgColor = '#f8fafc';
-                    textColor = '#334155';
-                    text = 'N';
+                  const matchedOpt = ATTENDANCE_OPTIONS.find((o) => o.status === record?.status);
+                  if (matchedOpt) {
+                    bgColor = matchedOpt.bgColor;
+                    textColor = matchedOpt.textColor;
+                    text = matchedOpt.code;
                   } else if (isTod) {
                     bgColor = '#e0f7fa'; // cyan light for today if unmarked
                   } else if (isSun) {
@@ -204,7 +200,7 @@ const AttendanceTable: React.FC<AttendanceTableProps> = ({
                     <TableCell
                       key={day}
                       align="center"
-                      onClick={() => handleCellClick(emp.employeeId, day)}
+                      onClick={(e) => handleCellClick(e, emp.employeeId, day)}
                       sx={{
                         p: 0,
                         backgroundColor: bgColor,
@@ -212,11 +208,11 @@ const AttendanceTable: React.FC<AttendanceTableProps> = ({
                         cursor: isClickable ? 'pointer' : 'default',
                         transition: 'background-color 0.2s',
                         '&:hover': {
-                          backgroundColor: isClickable ? '#bdbdbd' : bgColor,
+                          backgroundColor: isClickable ? '#cbd5e1' : bgColor,
                         },
                       }}
                     >
-                      <Tooltip title={isClickable ? 'Click to toggle' : 'View only'}>
+                      <Tooltip title={isClickable ? 'Click to select attendance' : 'View only'}>
                         <Box sx={{ width: '100%', height: '100%', minHeight: 35, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                           <Typography variant="body2" sx={{ color: textColor, fontWeight: record ? 'bold' : 'normal' }}>
                             {text}
@@ -244,6 +240,51 @@ const AttendanceTable: React.FC<AttendanceTableProps> = ({
         </TableBody>
       </Table>
     </TableContainer>
+
+      <Menu
+        anchorEl={menuTarget?.anchorEl}
+        open={Boolean(menuTarget)}
+        onClose={() => setMenuTarget(null)}
+        slotProps={{ paper: { sx: { borderRadius: 2, minWidth: 210, p: 0.5 } } }}
+      >
+        {ATTENDANCE_OPTIONS.map((opt) => (
+          <MenuItem
+            key={opt.status}
+            selected={menuTarget?.currentStatus === opt.status}
+            onClick={() => handleSelectStatus(opt.status)}
+            sx={{ borderRadius: 1.5, py: 0.75, gap: 1.25 }}
+          >
+            <Box
+              sx={{
+                minWidth: 34,
+                textAlign: 'center',
+                px: 0.75,
+                py: 0.25,
+                borderRadius: 1,
+                bgcolor: opt.bgColor,
+                color: opt.textColor,
+                fontWeight: 700,
+                fontSize: '0.75rem',
+              }}
+            >
+              {opt.code}
+            </Box>
+            <Box sx={{ flex: 1, fontSize: '0.8rem', fontWeight: 600, color: '#0F172A' }}>
+              {opt.label}
+            </Box>
+            <Box sx={{ fontSize: '0.7rem', color: '#64748B', fontWeight: 600 }}>
+              {opt.weight}d
+            </Box>
+          </MenuItem>
+        ))}
+        <MenuItem
+          onClick={() => handleSelectStatus(null)}
+          sx={{ borderRadius: 1.5, py: 0.75, color: '#64748B', fontSize: '0.8rem', borderTop: '1px solid #f1f5f9', mt: 0.5 }}
+        >
+          Clear (Unmark)
+        </MenuItem>
+      </Menu>
+    </Box>
   );
 };
 

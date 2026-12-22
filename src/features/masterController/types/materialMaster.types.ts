@@ -5,6 +5,7 @@ export interface MaterialMaster {
   materialId: string;        // e.g. "MAT001"
   materialCode: string;      // e.g. "RTR"
   materialName: string;      // e.g. "Return Scrap"
+  hsnSacCode?: string;       // e.g. "76020010"
   efficiencyPercentage: number;
   minimumStockKg: number;
   currentAvailableQty?: number;
@@ -24,6 +25,7 @@ export const getEmptyMaterialForm = (): MaterialMasterFormData => ({
   materialId: '',
   materialCode: '',
   materialName: '',
+  hsnSacCode: '',
   efficiencyPercentage: 90,
   minimumStockKg: 1000,
   currentAvailableQty: 0,

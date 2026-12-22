@@ -100,22 +100,23 @@ const DashboardFiltersComponent = ({ filters, setFilters, filterOptions, lastRef
               </Typography>
             )}
             <Tooltip title="Refresh data">
-              <IconButton
-                size="small"
-                onClick={onRefresh}
-                disabled={loading}
-                sx={{
-                  color: '#0F172A',
-                  bgcolor: '#F1F5F9',
-                  '&:hover': { bgcolor: '#E2E8F0' },
-                  animation: loading ? 'spin 1s linear infinite' : 'none',
-                  '@keyframes spin': { '100%': { transform: 'rotate(360deg)' } },
-                  width: 28, height: 28,
-                  ml: 'auto'
-                }}
-              >
-                <RefreshCw size={13} />
-              </IconButton>
+              <span style={{ display: 'inline-flex', marginLeft: 'auto' }}>
+                <IconButton
+                  size="small"
+                  onClick={onRefresh}
+                  disabled={loading}
+                  sx={{
+                    color: '#0F172A',
+                    bgcolor: '#F1F5F9',
+                    '&:hover': { bgcolor: '#E2E8F0' },
+                    animation: loading ? 'spin 1s linear infinite' : 'none',
+                    '@keyframes spin': { '100%': { transform: 'rotate(360deg)' } },
+                    width: 28, height: 28,
+                  }}
+                >
+                  <RefreshCw size={13} />
+                </IconButton>
+              </span>
             </Tooltip>
           </Box>
         </Box>

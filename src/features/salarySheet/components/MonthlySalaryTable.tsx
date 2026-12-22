@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Table,
   TableBody,
@@ -12,9 +12,8 @@ import {
 } from '@mui/material';
 import { getDaysInMonth, isSunday } from 'date-fns';
 import type { Employee } from '../../employeeMaster/types/employee';
-import type { AttendanceRecord } from '../../attendance/types/attendance';
+import { getAttendanceDayWeight, type AttendanceRecord } from '../../attendance/types/attendance';
 import type { SalaryRecord } from '../types/salarySheet';
-import { Save } from 'lucide-react';
 import { exportMonthlySalaryToExcel } from '../utils/salarySheetExport';
 import { exportMonthlySalaryToPdf } from '../utils/salarySheetPdfExport';
 
@@ -106,17 +105,18 @@ const MonthlySalaryTable = React.forwardRef<SalaryTableRef, MonthlySalaryTablePr
   }
   const noOfDays = daysInMonth - sundaysCount;
 
-  // Header styles
+  // Light minimal ERP header styles
   const headerStyle = {
-    backgroundColor: '#002060', // Dark Blue from Excel
-    color: '#ffffff',
-    fontWeight: 'bold',
-    borderRight: '1px solid #4f4f4f',
-    fontSize: '0.75rem',
-    p: 1,
-    lineHeight: 1.2,
+    backgroundColor: '#f8fafc',
+    color: '#475569',
+    fontWeight: 700,
+    borderRight: '1px solid #e2e8f0',
+    borderBottom: '1px solid #e2e8f0',
+    fontSize: '0.7rem',
+    p: '8px 6px',
+    lineHeight: 1.25,
     whiteSpace: 'nowrap',
-    textAlign: 'center' as const
+    textAlign: 'center' as const,
   };
 
   const cellStyle = {
@@ -145,17 +145,12 @@ const MonthlySalaryTable = React.forwardRef<SalaryTableRef, MonthlySalaryTablePr
   let totalNet = 0;
 
   return (
-    <TableContainer component={Paper} sx={{ maxHeight: '75vh', overflow: 'auto', mt: 2 }}>
+    <TableContainer component={Paper} sx={{ maxHeight: '75vh', overflow: 'auto', mt: 2, border: '1px solid #e2e8f0', boxShadow: 'none' }}>
       <Table stickyHeader size="small">
         <TableHead>
           <TableRow>
-            <TableCell colSpan={26} align="center" sx={{ backgroundColor: '#002060', color: '#fff', fontWeight: 'bold', fontSize: '1.2rem', py: 1 }}>
-              ZION METALS Moulding Works
-            </TableCell>
-          </TableRow>
-          <TableRow>
-            <TableCell colSpan={26} align="center" sx={{ backgroundColor: '#002060', color: '#fff', fontWeight: 'bold', fontSize: '1rem', py: 0.5 }}>
-              Salary Sheet For The Month Of {currentMonth.toLocaleString('default', { month: 'long', year: 'numeric' })}
+            <TableCell colSpan={26} align="center" sx={{ backgroundColor: '#f8fafc', color: '#0f172a', fontWeight: 700, fontSize: '0.9rem', py: 1, borderBottom: '1px solid #e2e8f0' }}>
+              ZION METALS — Salary Sheet For {currentMonth.toLocaleString('default', { month: 'long', year: 'numeric' })}
             </TableCell>
           </TableRow>
           <TableRow>
@@ -164,11 +159,11 @@ const MonthlySalaryTable = React.forwardRef<SalaryTableRef, MonthlySalaryTablePr
             <TableCell sx={headerStyle}>Designation</TableCell>
             <TableCell sx={headerStyle}>DOJ</TableCell>
             <TableCell sx={headerStyle}>Hike</TableCell>
-            <TableCell sx={{...headerStyle, backgroundColor: '#001a4d'}}>Salary</TableCell>
+            <TableCell sx={{ ...headerStyle, backgroundColor: '#ecfdf5', color: '#047857' }}>Salary</TableCell>
             <TableCell sx={headerStyle}>No Of<br/>Days</TableCell>
             <TableCell sx={headerStyle}>Per day<br/>Pay</TableCell>
             <TableCell sx={headerStyle}>No Of<br/>Present</TableCell>
-            <TableCell sx={{...headerStyle, backgroundColor: '#001a4d'}}>Gross<br/>Salary</TableCell>
+            <TableCell sx={{ ...headerStyle, backgroundColor: '#eff6ff', color: '#1e40af' }}>Gross<br/>Salary</TableCell>
             <TableCell sx={headerStyle}>Basic<br/>50%</TableCell>
             <TableCell sx={headerStyle}>HRA<br/>20%</TableCell>
             <TableCell sx={headerStyle}>SA<br/>20%</TableCell>
@@ -179,7 +174,7 @@ const MonthlySalaryTable = React.forwardRef<SalaryTableRef, MonthlySalaryTablePr
             <TableCell sx={headerStyle}>Salary<br/>Advance</TableCell>
             <TableCell sx={headerStyle}>No Of<br/>Leave</TableCell>
             <TableCell sx={headerStyle}>LOP</TableCell>
-            <TableCell sx={{...headerStyle, backgroundColor: '#001a4d'}}>Net<br/>Salary</TableCell>
+            <TableCell sx={{ ...headerStyle, backgroundColor: '#d0efef', color: '#0f4c5c' }}>Net<br/>Salary</TableCell>
             <TableCell sx={headerStyle}>A/c No</TableCell>
             <TableCell sx={headerStyle}>IFSC Code</TableCell>
             <TableCell sx={headerStyle}>Branch</TableCell>
@@ -194,12 +189,12 @@ const MonthlySalaryTable = React.forwardRef<SalaryTableRef, MonthlySalaryTablePr
             const salary = (parseFloat(String(emp.monthlyIncome || 0)) || 0) + (rowState.hike || 0);
             const perDayPay = noOfDays > 0 ? (salary / noOfDays) : 0;
             
-            // Calc Present & 2 Days Paid Leave
+            // Calc Present (P=1, HF=0.5, N=1, P/N=2, AB=0) & 2 Days Paid Leave
             const empAtt = attendanceRecords.filter(r => r.employeeId === emp.employeeId);
-            const noOfPresent = empAtt.filter(r => r.status === 'Present' || r.status === 'N').length;
+            const noOfPresent = empAtt.reduce((sum, r) => sum + getAttendanceDayWeight(r.status), 0);
             const noOfLeave = Math.max(0, noOfDays - noOfPresent);
             const paidLeave = Math.min(noOfLeave, 2);
-            const paidDays = Math.min(noOfDays, noOfPresent + paidLeave);
+            const paidDays = noOfPresent > noOfDays ? noOfPresent : Math.min(noOfDays, noOfPresent + paidLeave);
             
             const grossSalary = paidDays === noOfDays ? salary : (perDayPay * paidDays);
             const basic = grossSalary * 0.5;
@@ -240,12 +235,12 @@ const MonthlySalaryTable = React.forwardRef<SalaryTableRef, MonthlySalaryTablePr
                   <TextField size="small" variant="outlined" sx={inputStyle} value={rowState.hike ?? ''} onChange={e => handleInputChange(emp.employeeId, 'hike', e.target.value)} />
                 </TableCell>
 
-                <TableCell align="right" sx={{...cellStyle, backgroundColor: '#c5e0b4', fontWeight: 'bold'}}>{salary.toFixed(0)}</TableCell>
+                <TableCell align="right" sx={{ ...cellStyle, backgroundColor: '#ecfdf5', color: '#047857', fontWeight: 700 }}>{salary.toFixed(0)}</TableCell>
                 <TableCell align="center" sx={cellStyle}>{noOfDays}</TableCell>
                 <TableCell align="right" sx={cellStyle}>{perDayPay.toFixed(0)}</TableCell>
                 <TableCell align="center" sx={cellStyle}>{noOfPresent}</TableCell>
-                
-                <TableCell align="right" sx={{...cellStyle, backgroundColor: '#c5e0b4', fontWeight: 'bold'}}>{grossSalary.toFixed(0)}</TableCell>
+
+                <TableCell align="right" sx={{ ...cellStyle, backgroundColor: '#eff6ff', color: '#1e40af', fontWeight: 700 }}>{grossSalary.toFixed(0)}</TableCell>
                 
                 <TableCell align="right" sx={cellStyle}>{basic.toFixed(0)}</TableCell>
                 <TableCell align="right" sx={cellStyle}>{hra.toFixed(0)}</TableCell>
@@ -269,7 +264,7 @@ const MonthlySalaryTable = React.forwardRef<SalaryTableRef, MonthlySalaryTablePr
                   <TextField size="small" variant="outlined" sx={inputStyle} value={rowState.lop ?? ''} onChange={e => handleInputChange(emp.employeeId, 'lop', e.target.value)} />
                 </TableCell>
 
-                <TableCell align="right" sx={{...cellStyle, backgroundColor: '#f8cbad', fontWeight: 'bold'}}>{netSalary.toFixed(0)}</TableCell>
+                <TableCell align="right" sx={{ ...cellStyle, backgroundColor: '#d0efef', color: '#0f4c5c', fontWeight: 700 }}>{netSalary.toFixed(0)}</TableCell>
                 
                 <TableCell sx={cellStyle}>{emp.accountNumber}</TableCell>
                 <TableCell sx={cellStyle}>{emp.ifscCode}</TableCell>
@@ -280,8 +275,23 @@ const MonthlySalaryTable = React.forwardRef<SalaryTableRef, MonthlySalaryTablePr
                 </TableCell>
 
                 <TableCell sx={cellStyle}>
-                  <Button size="small" variant="contained" color="primary" onClick={() => handleSave(emp.employeeId)} sx={{ minWidth: 40, p: 0.5 }}>
-                    <Save size={16} />
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    onClick={() => handleSave(emp.employeeId)}
+                    sx={{
+                      textTransform: 'none',
+                      borderRadius: '6px',
+                      fontSize: '0.74rem',
+                      fontWeight: 600,
+                      minWidth: 'auto',
+                      px: 1.5,
+                      py: 0.35,
+                      borderColor: '#cbd5e1',
+                      color: '#0f172a',
+                    }}
+                  >
+                    Save
                   </Button>
                 </TableCell>
               </TableRow>
@@ -289,24 +299,24 @@ const MonthlySalaryTable = React.forwardRef<SalaryTableRef, MonthlySalaryTablePr
           })}
 
           {/* TOTALS ROW */}
-          <TableRow sx={{ backgroundColor: '#002060' }}>
-            <TableCell colSpan={5} align="center" sx={{ color: '#fff', fontWeight: 'bold', fontSize: '0.85rem' }}>TOTAL</TableCell>
-            <TableCell align="right" sx={{ color: '#fff', fontWeight: 'bold' }}>{totalSalary.toFixed(0)}</TableCell>
-            <TableCell align="center" sx={{ color: '#fff' }}></TableCell>
-            <TableCell align="right" sx={{ color: '#fff' }}></TableCell>
-            <TableCell align="center" sx={{ color: '#fff' }}></TableCell>
-            <TableCell align="right" sx={{ color: '#fff', fontWeight: 'bold' }}>{totalGross.toFixed(0)}</TableCell>
-            <TableCell align="right" sx={{ color: '#fff', fontWeight: 'bold' }}>{totalBasic.toFixed(0)}</TableCell>
-            <TableCell align="right" sx={{ color: '#fff', fontWeight: 'bold' }}>{totalHRA.toFixed(0)}</TableCell>
-            <TableCell align="right" sx={{ color: '#fff', fontWeight: 'bold' }}>{totalSA.toFixed(0)}</TableCell>
-            <TableCell align="right" sx={{ color: '#fff', fontWeight: 'bold' }}>{totalMA.toFixed(0)}</TableCell>
-            <TableCell align="right" sx={{ color: '#fff', fontWeight: 'bold' }}>{totalCA.toFixed(0)}</TableCell>
-            <TableCell align="right" sx={{ color: '#fff', fontWeight: 'bold' }}>{totalPF.toFixed(0)}</TableCell>
-            <TableCell align="right" sx={{ color: '#fff', fontWeight: 'bold' }}>{totalESI.toFixed(0)}</TableCell>
-            <TableCell align="right" sx={{ color: '#fff', fontWeight: 'bold' }}>{totalAdvance.toFixed(0)}</TableCell>
-            <TableCell align="center" sx={{ color: '#fff' }}></TableCell>
-            <TableCell align="right" sx={{ color: '#fff', fontWeight: 'bold' }}>{totalLOP.toFixed(0)}</TableCell>
-            <TableCell align="right" sx={{ color: '#fff', fontWeight: 'bold' }}>{totalNet.toFixed(0)}</TableCell>
+          <TableRow sx={{ backgroundColor: '#f1f5f9', borderTop: '2px solid #cbd5e1' }}>
+            <TableCell colSpan={5} align="center" sx={{ color: '#0f172a', fontWeight: 700, fontSize: '0.8rem' }}>TOTAL</TableCell>
+            <TableCell align="right" sx={{ color: '#047857', fontWeight: 700 }}>{totalSalary.toFixed(0)}</TableCell>
+            <TableCell align="center"></TableCell>
+            <TableCell align="right"></TableCell>
+            <TableCell align="center"></TableCell>
+            <TableCell align="right" sx={{ color: '#1e40af', fontWeight: 700 }}>{totalGross.toFixed(0)}</TableCell>
+            <TableCell align="right" sx={{ color: '#0f172a', fontWeight: 700 }}>{totalBasic.toFixed(0)}</TableCell>
+            <TableCell align="right" sx={{ color: '#0f172a', fontWeight: 700 }}>{totalHRA.toFixed(0)}</TableCell>
+            <TableCell align="right" sx={{ color: '#0f172a', fontWeight: 700 }}>{totalSA.toFixed(0)}</TableCell>
+            <TableCell align="right" sx={{ color: '#0f172a', fontWeight: 700 }}>{totalMA.toFixed(0)}</TableCell>
+            <TableCell align="right" sx={{ color: '#0f172a', fontWeight: 700 }}>{totalCA.toFixed(0)}</TableCell>
+            <TableCell align="right" sx={{ color: '#0f172a', fontWeight: 700 }}>{totalPF.toFixed(0)}</TableCell>
+            <TableCell align="right" sx={{ color: '#0f172a', fontWeight: 700 }}>{totalESI.toFixed(0)}</TableCell>
+            <TableCell align="right" sx={{ color: '#0f172a', fontWeight: 700 }}>{totalAdvance.toFixed(0)}</TableCell>
+            <TableCell align="center"></TableCell>
+            <TableCell align="right" sx={{ color: '#0f172a', fontWeight: 700 }}>{totalLOP.toFixed(0)}</TableCell>
+            <TableCell align="right" sx={{ color: '#0f4c5c', fontWeight: 700, backgroundColor: '#aee3e0' }}>{totalNet.toFixed(0)}</TableCell>
             <TableCell colSpan={5}></TableCell>
           </TableRow>
         </TableBody>

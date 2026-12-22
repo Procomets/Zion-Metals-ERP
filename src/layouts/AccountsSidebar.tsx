@@ -8,7 +8,6 @@ import {
   Banknote,
   UserCheck,
   ShoppingBag,
-  ReceiptText,
   ClipboardList,
 } from 'lucide-react';
 import { SidebarShell, type SidebarSection } from './SidebarShell';
@@ -34,7 +33,6 @@ const ACCOUNTS_SECTIONS: SidebarSection[] = [
   {
     items: [
       { text: 'Purchase Order', icon: <ShoppingBag size={17} strokeWidth={1.6} />, path: '/accounts/purchase-order' },
-      { text: 'Proforma Invoice', icon: <ReceiptText size={17} strokeWidth={1.6} />, path: '/accounts/proforma-invoice' },
       { text: 'Expense Register', icon: <Wallet size={17} strokeWidth={1.6} />, path: '/accounts/expense-register' },
     ],
   },

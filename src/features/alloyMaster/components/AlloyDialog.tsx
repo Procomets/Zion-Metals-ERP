@@ -61,6 +61,7 @@ const AlloyDialog = ({ open, onClose, onSave, editAlloy }: Props) => {
         alloyCode: editAlloy.alloyCode,
         alloyName: editAlloy.alloyName,
         alloyCategory: editAlloy.alloyCategory,
+        hsnSacCode: editAlloy.hsnSacCode ?? '',
         description: editAlloy.description ?? '',
         defaultSellingMarginPercentage: editAlloy.defaultSellingMarginPercentage ?? 6,
         displayColors: editAlloy.displayColors ?? {
@@ -248,6 +249,19 @@ const AlloyDialog = ({ open, onClose, onSave, editAlloy }: Props) => {
                     value={form.alloyName}
                     onChange={(e) => setForm((p) => ({ ...p, alloyName: e.target.value }))}
                     className={inputCls}
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1.5">
+                  <span className={labelCls}>HSN / SAC No.</span>
+                  <input
+                    type="text"
+                    placeholder="e.g. 76012010"
+                    value={form.hsnSacCode}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, hsnSacCode: e.target.value.toUpperCase() }))
+                    }
+                    className={`${inputCls} font-mono`}
                   />
                 </label>
 

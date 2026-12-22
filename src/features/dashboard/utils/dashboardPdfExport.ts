@@ -1,4 +1,4 @@
-﻿import jsPDF from 'jspdf';
+import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { format } from 'date-fns';
 import type { DashboardFilters } from '../types/dashboard.types';
@@ -47,9 +47,7 @@ interface ExportOptions {
 
 export const exportDashboardPdf = async ({
   filters,
-  activeTabLabel,
   containerId,
-  lastRefreshed,
 }: ExportOptions): Promise<void> => {
   const doc = new jsPDF('p', 'pt', 'a4');
   const pageWidth = doc.internal.pageSize.getWidth(); // ~595.28 pt

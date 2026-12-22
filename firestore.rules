@@ -46,7 +46,7 @@ service cloud.firestore {
     // ── settings collection ──────────────────────────────────────────────────
     match /settings/{docId} {
       allow read: if isAuthenticated();
-      allow write: if isAdmin() || isProductionManager() || canModule('masterController', 'edit') || canModule('generalSettings', 'edit') || canModule('productionLedger', 'edit');
+      allow write: if isAdmin() || isProductionManager() || canModule('masterController', 'edit') || canModule('generalSettings', 'edit') || canModule('productionLedger', 'edit') || canModule('invoiceDc', 'edit');
     }
 
     // ── Production, Quality & Cost data ──────────────────────────────────────
@@ -107,7 +107,7 @@ service cloud.firestore {
 
     match /inventory/{docId} {
       allow read: if isAuthenticated();
-      allow create, update: if isAdmin() || isProductionManager() || isAccounts() || canModule('warehouse', 'edit') || canModule('masterController', 'edit') || canModule('productionLedger', 'edit');
+      allow create, update: if isAdmin() || isProductionManager() || isAccounts() || canModule('warehouse', 'edit') || canModule('masterController', 'edit') || canModule('productionLedger', 'edit') || canModule('rawMaterialSales', 'edit');
       allow delete: if isAdmin() || isProductionManager() || isAccounts() || canModule('warehouse', 'delete');
     }
 
@@ -117,6 +117,12 @@ service cloud.firestore {
       allow delete: if isAdmin() || isProductionManager() || isAccounts() || canModule('warehouse', 'delete');
     }
 
+    match /rawMaterialSales/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isProductionManager() || isAccounts() || canModule('rawMaterialSales', 'edit');
+      allow delete: if isAdmin() || isProductionManager() || isAccounts() || canModule('rawMaterialSales', 'delete');
+    }
+
     // ── Procurement, Sales & Expenses ────────────────────────────────────────
     match /purchaseOrders/{docId} {
       allow read: if isAuthenticated();
@@ -124,10 +130,10 @@ service cloud.firestore {
       allow delete: if isAdmin() || isAccounts() || canModule('purchaseOrder', 'delete');
     }
 
-    match /proformaInvoices/{docId} {
+    match /dispatchBillingDocs/{docId} {
       allow read: if isAuthenticated();
-      allow create, update: if isAdmin() || isAccounts() || canModule('proformaInvoice', 'edit');
-      allow delete: if isAdmin() || isAccounts() || canModule('proformaInvoice', 'delete');
+      allow create, update: if isAdmin() || isAccounts() || canModule('invoiceDc', 'edit');
+      allow delete: if isAdmin() || isAccounts() || canModule('invoiceDc', 'delete');
     }
 
     match /monthlyExpenseRegister/{docId} {
@@ -170,7 +176,7 @@ service cloud.firestore {
     // ── Masters / Reference data ─────────────────────────────────────────────
     match /materialMaster/{docId} {
       allow read: if isAuthenticated();
-      allow create, update: if isAdmin() || isProductionManager() || isAccounts() || canModule('masterController', 'edit') || canModule('warehouse', 'edit') || canModule('productionLedger', 'edit');
+      allow create, update: if isAdmin() || isProductionManager() || isAccounts() || canModule('masterController', 'edit') || canModule('warehouse', 'edit') || canModule('productionLedger', 'edit') || canModule('rawMaterialSales', 'edit');
       allow delete: if isAdmin() || canModule('masterController', 'delete');
     }
 

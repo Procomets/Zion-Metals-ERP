@@ -12,7 +12,6 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  Chip,
   IconButton,
   Collapse,
   Divider,
@@ -22,7 +21,7 @@ import {
   DialogContent,
   DialogActions,
 } from '@mui/material';
-import { ChevronDown, ChevronUp, FileText, Download } from 'lucide-react';
+import { ChevronDown, ChevronUp, Download } from 'lucide-react';
 import { format, getDaysInMonth, isSunday } from 'date-fns';
 import { exportEmployeeMonitorToPdf } from '../utils/employeeMonitorPdfExport';
 import type { Employee } from '../../employeeMaster/types/employee';
@@ -89,13 +88,21 @@ const MonthRow = ({ stat, records, selectedYear }: { stat: any, records: Attenda
                     bgColor = '#e8f5e9';
                     textColor = 'success.main';
                     text = 'P';
+                  } else if (record?.status === 'HF') {
+                    bgColor = '#fef3c7';
+                    textColor = '#b45309';
+                    text = 'HF';
+                  } else if (record?.status === 'N') {
+                    bgColor = '#ede9fe';
+                    textColor = '#5b21b6';
+                    text = 'N';
                   } else if (record?.status === 'Absent') {
                     bgColor = '#ffebee';
                     textColor = 'error.main';
                     text = 'AB';
                   } else if (record?.status === 'P/N') {
-                    bgColor = '#f1f5f9';
-                    textColor = '#0F172A';
+                    bgColor = '#e0f2fe';
+                    textColor = '#0369a1';
                     text = 'P/N';
                   }
 
@@ -209,7 +216,9 @@ const EmployeeMonitor: React.FC<EmployeeMonitorProps> = ({ employees }) => {
       const workingDays = daysInMonth - sundaysCount;
       
       const monthRecords = records.filter(r => r.monthYear === monthStr);
-      const presentDays = monthRecords.filter(r => r.status === 'Present').length;
+      const presentDays =
+        monthRecords.filter(r => r.status === 'Present' || r.status === 'N').length +
+        monthRecords.filter(r => r.status === 'HF').length * 0.5;
       const absentDays = monthRecords.filter(r => r.status === 'Absent').length;
       const pnDays = monthRecords.filter(r => r.status === 'P/N').length;
 

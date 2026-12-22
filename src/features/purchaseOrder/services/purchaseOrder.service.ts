@@ -7,13 +7,12 @@ import {
   getDocs,
   query,
   orderBy,
-  Timestamp,
   serverTimestamp,
   onSnapshot,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db } from '../../../firebase/firebaseConfig';
-import type { PurchaseOrder, PurchaseOrderFormData } from '../types/purchaseOrder.types';
+import type { PurchaseOrder, PurchaseOrderFormData, PurchaseOrderItem } from '../types/purchaseOrder.types';
 
 const COLLECTION_NAME = 'purchaseOrders';
 
@@ -37,7 +36,7 @@ export const getFinancialYear = (d = new Date()): string => {
 };
 
 /**
- * Generates the next PO Number in sequence (e.g., SJMW/024/26-27)
+ * Generates the next PO Number in sequential running order (e.g., SJMW/024/26-27)
  */
 export const generateNextPoNumber = (existingList: PurchaseOrder[], date = new Date()): string => {
   const fy = getFinancialYear(date);
@@ -46,18 +45,102 @@ export const generateNextPoNumber = (existingList: PurchaseOrder[], date = new D
 
   let maxNum = 0;
   for (const po of existingList) {
-    if (po.poNumber && po.poNumber.startsWith(prefix) && po.poNumber.endsWith(suffix)) {
-      const middle = po.poNumber.slice(prefix.length, po.poNumber.length - suffix.length);
+    const raw = String(po.poNumber || '').trim();
+    if (!raw) continue;
+
+    if (raw.startsWith(prefix) && raw.endsWith(suffix)) {
+      const middle = raw.slice(prefix.length, raw.length - suffix.length);
       const parsed = parseInt(middle, 10);
       if (!isNaN(parsed) && parsed > maxNum) {
         maxNum = parsed;
       }
+      continue;
+    }
+
+    const slashMatch = raw.match(/\/(\d+)\/\d{2}-\d{2}$/);
+    if (slashMatch) {
+      const parsed = parseInt(slashMatch[1], 10);
+      if (!isNaN(parsed) && parsed > maxNum) maxNum = parsed;
+      continue;
+    }
+
+    const tailMatch = raw.match(/(\d+)$/);
+    if (tailMatch) {
+      const parsed = parseInt(tailMatch[1], 10);
+      if (!isNaN(parsed) && parsed > maxNum) maxNum = parsed;
     }
   }
 
-  // Default starting sequence if none exists: 23 or 1
-  const nextNum = maxNum > 0 ? maxNum + 1 : 24;
+  const nextNum = maxNum > 0 ? maxNum + 1 : 1;
   return `SJMW/${String(nextNum).padStart(3, '0')}/${fy}`;
+};
+
+/**
+ * Safely converts a Firestore Timestamp, Date, or string to DD/MM/YYYY string
+ */
+const formatPoDate = (val: unknown): string => {
+  if (!val) return '';
+  if (typeof val === 'string') return val;
+  if (val instanceof Date) {
+    const d = String(val.getDate()).padStart(2, '0');
+    const m = String(val.getMonth() + 1).padStart(2, '0');
+    return `${d}/${m}/${val.getFullYear()}`;
+  }
+  if (typeof val === 'object') {
+    const ts = val as { toDate?: () => Date; seconds?: number };
+    const dateObj =
+      typeof ts.toDate === 'function'
+        ? ts.toDate()
+        : typeof ts.seconds === 'number'
+        ? new Date(ts.seconds * 1000)
+        : null;
+    if (dateObj && !isNaN(dateObj.getTime())) {
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      return `${d}/${m}/${dateObj.getFullYear()}`;
+    }
+  }
+  return String(val);
+};
+
+const safeString = (val: unknown): string => {
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'string') return val;
+  if (typeof val === 'number' || typeof val === 'boolean') return String(val);
+  if (typeof val === 'object') {
+    const ts = val as { toDate?: () => Date; seconds?: number };
+    if (typeof ts.toDate === 'function' || typeof ts.seconds === 'number') {
+      return formatPoDate(val);
+    }
+    return '';
+  }
+  return String(val);
+};
+
+const normalizePurchaseOrder = (id: string, data: Record<string, unknown>): PurchaseOrder => {
+  const rawItems = Array.isArray(data.items) ? data.items : [];
+  return {
+    ...(data as unknown as PurchaseOrder),
+    id,
+    poNumber: safeString(data.poNumber),
+    date: formatPoDate(data.date || data.createdAt),
+    vendorId: safeString(data.vendorId),
+    vendorName: safeString(data.vendorName),
+    vendorGst: safeString(data.vendorGst),
+    vendorAddress: safeString(data.vendorAddress),
+    quotationRef: safeString(data.quotationRef),
+    items: rawItems.map((it: any, idx: number) => ({
+      ...it,
+      id: safeString(it?.id) || String(idx + 1),
+      siNo: Number(it?.siNo) || idx + 1,
+      description: safeString(it?.description),
+      quantity: Number(it?.quantity) || 0,
+      rate: Number(it?.rate) || 0,
+      amount: Number(it?.amount) || 0,
+    })),
+    createdBy: safeString(data.createdBy),
+    updatedBy: safeString(data.updatedBy),
+  };
 };
 
 /**
@@ -68,13 +151,9 @@ export const subscribePurchaseOrders = (
 ): Unsubscribe => {
   const q = query(collection(db, COLLECTION_NAME), orderBy('createdAt', 'desc'));
   return onSnapshot(q, (snapshot) => {
-    const list: PurchaseOrder[] = snapshot.docs.map((docSnap) => {
-      const data = docSnap.data();
-      return {
-        id: docSnap.id,
-        ...data,
-      } as PurchaseOrder;
-    });
+    const list: PurchaseOrder[] = snapshot.docs.map((docSnap) =>
+      normalizePurchaseOrder(docSnap.id, docSnap.data())
+    );
     callback(list);
   });
 };
@@ -85,10 +164,7 @@ export const subscribePurchaseOrders = (
 export const fetchPurchaseOrders = async (): Promise<PurchaseOrder[]> => {
   const q = query(collection(db, COLLECTION_NAME), orderBy('createdAt', 'desc'));
   const snap = await getDocs(q);
-  return snap.docs.map((d) => ({
-    id: d.id,
-    ...d.data(),
-  })) as PurchaseOrder[];
+  return snap.docs.map((d) => normalizePurchaseOrder(d.id, d.data()));
 };
 
 /**

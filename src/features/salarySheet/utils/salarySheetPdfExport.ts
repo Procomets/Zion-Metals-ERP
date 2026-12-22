@@ -1,8 +1,8 @@
-﻿import jsPDF from 'jspdf';
+import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { format, getDaysInMonth, isSunday } from 'date-fns';
 import type { Employee } from '../../employeeMaster/types/employee';
-import type { AttendanceRecord } from '../../attendance/types/attendance';
+import { getAttendanceDayWeight, type AttendanceRecord } from '../../attendance/types/attendance';
 import type { SalaryRecord } from '../types/salarySheet';
 
 const getBase64ImageFromUrl = async (imageUrl: string): Promise<string> => {
@@ -83,10 +83,10 @@ export const exportMonthlySalaryToPdf = async (
     const perDayPay = noOfDays > 0 ? (salary / noOfDays) : 0;
     
     const empAtt = attendanceRecords.filter(r => r.employeeId === emp.employeeId);
-    const noOfPresent = empAtt.filter(r => r.status === 'Present' || r.status === 'N').length;
+    const noOfPresent = empAtt.reduce((sum, r) => sum + getAttendanceDayWeight(r.status), 0);
     const noOfLeave = Math.max(0, noOfDays - noOfPresent);
     const paidLeave = Math.min(noOfLeave, 2);
-    const paidDays = Math.min(noOfDays, noOfPresent + paidLeave);
+    const paidDays = noOfPresent > noOfDays ? noOfPresent : Math.min(noOfDays, noOfPresent + paidLeave);
     
     const grossSalary = paidDays === noOfDays ? salary : (perDayPay * paidDays);
     const basic = grossSalary * 0.5;
@@ -192,14 +192,13 @@ export const exportFifteenDaysSalaryToPdf = async (
   employees: Employee[],
   attendanceRecords: AttendanceRecord[],
   currentMonth: Date,
-  period: 'first15' | 'next15',
-  editableRows: Record<string, { previousHolding: number, holdingAmount: number }>,
-  commissionRate: number
+  period: 'first15' | 'next15' | 'full30',
+  editableRows: Record<string, { previousHolding: number, holdingAmount: number }>
 ) => {
   const doc = new jsPDF('l', 'pt', 'a4');
-  
+
   const daysInMonth = getDaysInMonth(currentMonth);
-  const startDay = period === 'first15' ? 1 : 16;
+  const startDay = period === 'next15' ? 16 : 1;
   const endDay = period === 'first15' ? 15 : daysInMonth;
   
   const dates: Date[] = [];
@@ -230,19 +229,26 @@ export const exportFifteenDaysSalaryToPdf = async (
       let cellValue = '';
       let bgColor: number[] | false = false;
 
+      const w = getAttendanceDayWeight(attRecord?.status);
       if (attRecord?.status === 'Present') {
         cellValue = 'P';
-        presentCount++;
-        dailyPresentCount[dIndex]++;
+      } else if (attRecord?.status === 'HF') {
+        cellValue = 'HF';
+        bgColor = [254, 243, 199];
+      } else if (attRecord?.status === 'N') {
+        cellValue = 'N';
+        bgColor = [237, 233, 254];
       } else if (attRecord?.status === 'P/N') {
         cellValue = 'P/N';
-        presentCount += 2;
-        dailyPresentCount[dIndex] += 2;
       } else if (isSunday(dateObj)) {
         cellValue = 'S';
         bgColor = [146, 208, 80];
       } else if (attRecord?.status === 'Absent') {
-        cellValue = 'A';
+        cellValue = 'AB';
+      }
+      if (w > 0) {
+        presentCount += w;
+        dailyPresentCount[dIndex] += w;
       }
 
       rowData.push(bgColor ? { content: cellValue, styles: { fillColor: bgColor, fontStyle: 'bold', halign: 'center' } } : { content: cellValue, styles: { halign: 'center' } });
@@ -267,26 +273,16 @@ export const exportFifteenDaysSalaryToPdf = async (
   });
 
   const footerRow1 = [
-    { content: 'NO.OF.P', colSpan: 2, styles: { fillColor: [0, 32, 96], textColor: 255, fontStyle: 'bold', halign: 'center' } },
-    ...dailyPresentCount.map(c => ({ content: c > 0 ? c : '', styles: { fillColor: [0, 32, 96], textColor: 255, fontStyle: 'bold', halign: 'center' } })),
+    { content: 'NO.OF.P', colSpan: 2, styles: { fillColor: [241, 245, 249], textColor: 15, fontStyle: 'bold', halign: 'center' } },
+    ...dailyPresentCount.map(c => ({ content: c > 0 ? c : '', styles: { fillColor: [241, 245, 249], textColor: 15, fontStyle: 'bold', halign: 'center' } })),
     '',
     { content: totalOverallPresent, styles: { fontStyle: 'bold', halign: 'center' } },
-    { content: totalNetAmount.toFixed(2), styles: { fillColor: [255, 255, 0], fontStyle: 'bold' } },
-    { content: 'TOTAL', styles: { fontStyle: 'bold' } },
-    { content: totalPayableAmount.toFixed(2), styles: { fontStyle: 'bold' } }
+    { content: totalNetAmount.toFixed(2), styles: { fillColor: [219, 234, 254], fontStyle: 'bold' } },
+    { content: 'TOTAL PAYABLE', styles: { fontStyle: 'bold' } },
+    { content: totalPayableAmount.toFixed(2), styles: { fillColor: [174, 227, 224], fontStyle: 'bold' } }
   ];
 
-  const footerRow2 = [
-    { content: 'Commission', colSpan: dates.length + 6, styles: { fontStyle: 'bold', halign: 'right' } },
-    { content: (totalOverallPresent * commissionRate).toFixed(2), styles: { fontStyle: 'bold' } }
-  ];
-
-  const footerRow3 = [
-    { content: 'TOTAL PAYABLE', colSpan: dates.length + 6, styles: { fontStyle: 'bold', halign: 'right' } },
-    { content: (totalPayableAmount + (totalOverallPresent * commissionRate)).toFixed(2), styles: { fillColor: [244, 176, 132], fontStyle: 'bold' } }
-  ];
-
-  tableData.push(footerRow1, footerRow2, footerRow3);
+  tableData.push(footerRow1);
 
   const headRow = ['S.NO.', 'NAME', ...dates.map(d => format(d, 'dd.MM')), 'WAGES', 'DAYS', 'NET', 'HOLDING', 'PAYABLE'];
 

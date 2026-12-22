@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   Box,
-  Typography,
   Paper,
   Tabs,
   Tab,
@@ -226,7 +225,7 @@ const SalarySheetPage: React.FC = () => {
         <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
           <Tabs value={tabValue} onChange={handleTabChange} indicatorColor="primary" textColor="primary">
             <Tab label="Monthly Salary" />
-            <Tab label="15 Days Wages" />
+            <Tab label="Labour Wages (15 / 30 Days)" />
           </Tabs>
         </Box>
         

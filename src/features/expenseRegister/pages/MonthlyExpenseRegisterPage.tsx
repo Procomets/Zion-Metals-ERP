@@ -1,12 +1,12 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
   Box, Typography, Button, Select, MenuItem, FormControl, InputLabel,
-  CircularProgress, Tooltip, IconButton, Snackbar, Alert, Dialog,
+  CircularProgress, Tooltip, Snackbar, Alert, Dialog,
   DialogTitle, DialogContent, DialogActions, TextField, Card,
-  useTheme, Tabs, Tab,
+  Tabs, Tab,
 } from '@mui/material';
 import {
-  Save, Lock, Unlock, RefreshCw, Plus, Trash2,
+  Save, Lock, Unlock, RefreshCw,
   FileSpreadsheet,
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
@@ -176,7 +176,6 @@ interface Props {
 }
 
 const MonthlyExpenseRegisterPage = ({ accountsMode = false }: Props) => {
-  const theme = useTheme();
   const { profile, user, canEditModule } = useAuth();
   const isAdmin = profile?.role?.toLowerCase() === 'admin';
   const canEdit = canEditModule('expenseRegister');
@@ -277,12 +276,6 @@ const MonthlyExpenseRegisterPage = ({ accountsMode = false }: Props) => {
       setLoading(false);
     }
   }, [selectedYear, selectedMonth, profile, user]);
-
-  // ─── Recalculate and update state ──────────────────────────────────
-  const updateCategories_unused = useCallback((updated: ExpenseCategory[]) => {
-    const { categories: recalced } = recalcAllTotals(updated);
-    setCategories(recalced);
-  }, []);
 
   type WeekKey = 'week1' | 'week2' | 'week3' | 'week4' | 'week5' | 'week6';
 
@@ -492,15 +485,15 @@ const MonthlyExpenseRegisterPage = ({ accountsMode = false }: Props) => {
   let sNo = 0;
 
   return (
-    <Box sx={{ p: { xs: 1, md: 3 }, maxWidth: 1200, mx: 'auto' }}>
+    <Box className="max-w-full">
       {/* ─── Page Header ─────────────────────────────────────────────── */}
-      <Box sx={{ mb: 3 }}>
-        <Typography variant="h4" sx={{ fontWeight: 800, color: '#1e293b', mb: 0.5 }}>
+      <Box sx={{ mb: 2.5 }}>
+        <h1 className="text-[22px] font-bold text-slate-900 tracking-tight">
           Monthly Expense Register
-        </Typography>
-        <Typography variant="body2" sx={{ color: '#64748b', mb: 2 }}>
+        </h1>
+        <p className="text-[13px] text-slate-500 mt-0.5 mb-3">
           Track and manage weekly expenses across all categories
-        </Typography>
+        </p>
 
         <Tabs 
           value={activeTab} 
@@ -768,17 +761,19 @@ const MonthlyExpenseRegisterPage = ({ accountsMode = false }: Props) => {
                             No Of Present × {cat.foodRate || 130}
                             {isAdmin && (
                               <Tooltip title="Change food rate">
-                                <input
-                                  type="number"
-                                  value={cat.foodRate || 130}
-                                  onChange={(e) => updateFoodRate(parseFloat(e.target.value) || 0)}
-                                  disabled={!isEditable}
-                                  style={{
-                                    width: 50, marginLeft: 8, border: '1px solid #cbd5e1', borderRadius: 3,
-                                    padding: '1px 4px', fontSize: '0.72rem', textAlign: 'center',
-                                    background: isEditable ? '#fff' : '#f1f5f9',
-                                  }}
-                                />
+                                <span style={{ display: 'inline-flex' }}>
+                                  <input
+                                    type="number"
+                                    value={cat.foodRate || 130}
+                                    onChange={(e) => updateFoodRate(parseFloat(e.target.value) || 0)}
+                                    disabled={!isEditable}
+                                    style={{
+                                      width: 50, marginLeft: 8, border: '1px solid #cbd5e1', borderRadius: 3,
+                                      padding: '1px 4px', fontSize: '0.72rem', textAlign: 'center',
+                                      background: isEditable ? '#fff' : '#f1f5f9',
+                                    }}
+                                  />
+                                </span>
                               </Tooltip>
                             )}
                           </td>

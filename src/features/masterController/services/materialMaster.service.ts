@@ -66,6 +66,7 @@ export const addMaterial = async (
     materialId,
     materialCode: form.materialCode.trim().toUpperCase(),
     materialName: form.materialName.trim(),
+    hsnSacCode: (form.hsnSacCode || '').trim().toUpperCase(),
     efficiencyPercentage: Number(form.efficiencyPercentage),
     minimumStockKg: Number(form.minimumStockKg),
     currentAvailableQty: Number(form.currentAvailableQty ?? 0),

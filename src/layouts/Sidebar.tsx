@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import {
   LayoutDashboard,
   Factory,
@@ -15,10 +14,11 @@ import {
   CalendarDays,
   Banknote,
   ShoppingBag,
-  ReceiptText,
   Settings,
   SlidersHorizontal,
   ClipboardList,
+  FileText,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { SidebarShell, type SidebarNavItem, type SidebarSection } from './SidebarShell';
@@ -59,10 +59,11 @@ const Sidebar = ({
     [
       { moduleKey: 'warehouse', text: 'Warehouse', icon: <Warehouse size={17} strokeWidth={1.6} />, path: '/warehouse' },
       { moduleKey: 'inwardReceipts', text: 'Inward Receipts', icon: <ClipboardList size={17} strokeWidth={1.6} />, path: '/inward-receipts' },
+      { moduleKey: 'rawMaterialSales', text: 'Raw Material Sales', icon: <ArrowLeftRight size={17} strokeWidth={1.6} />, path: '/raw-material-sales' },
     ],
     [
       { moduleKey: 'purchaseOrder', text: 'Purchase Order', icon: <ShoppingBag size={17} strokeWidth={1.6} />, path: '/purchase-order' },
-      { moduleKey: 'proformaInvoice', text: 'Proforma Invoice', icon: <ReceiptText size={17} strokeWidth={1.6} />, path: '/proforma-invoice' },
+      { moduleKey: 'invoiceDc', text: 'Invoice & DC', icon: <FileText size={17} strokeWidth={1.6} />, path: '/invoice-dc' },
       { moduleKey: 'expenseRegister', text: 'Expense Register', icon: <Wallet size={17} strokeWidth={1.6} />, path: '/expense-register' },
       { moduleKey: 'productionWages', text: 'Production Wages', icon: <Banknote size={17} strokeWidth={1.6} />, path: '/production-wages' },
     ],

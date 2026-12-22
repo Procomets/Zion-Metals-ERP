@@ -15,7 +15,7 @@ import {
   Chip,
   TextField
 } from '@mui/material';
-import { Eye, RefreshCw, Lock } from 'lucide-react';
+import { RefreshCw, Lock } from 'lucide-react';
 import { getProductionWagesHistory } from '../services/productionWagesService';
 import type { SavedProductionWageDoc } from '../types/productionWages';
 import { format } from 'date-fns';

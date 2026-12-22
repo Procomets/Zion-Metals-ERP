@@ -34,6 +34,7 @@ export interface AlloyMaster {
   alloyCode: string;
   alloyName: string;
   alloyCategory: AlloyCategory;
+  hsnSacCode?: string;
   description: string;
   defaultSellingMarginPercentage: number;
   displayColors: DisplayColors;
@@ -56,6 +57,7 @@ export interface AlloyMasterFormData {
   alloyCode: string;
   alloyName: string;
   alloyCategory: AlloyCategory;
+  hsnSacCode: string;
   description: string;
   defaultSellingMarginPercentage: number;
   displayColors: DisplayColors;
@@ -82,6 +84,7 @@ export const getEmptyAlloyForm = (): AlloyMasterFormData => ({
   alloyCode: '',
   alloyName: '',
   alloyCategory: 'Aluminium Alloy',
+  hsnSacCode: '',
   description: '',
   defaultSellingMarginPercentage: 6,
   displayColors: { primaryColor: '#1565C0', secondaryColor: '#E3F2FD' },

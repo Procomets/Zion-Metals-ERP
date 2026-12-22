@@ -1,4 +1,4 @@
-﻿import jsPDF from 'jspdf';
+import jsPDF from 'jspdf';
 import type { PurchaseOrder } from '../types/purchaseOrder.types';
 
 /**
@@ -9,9 +9,6 @@ const drawDiamondBullet = (doc: jsPDF, x: number, y: number, radius = 2.2) => {
   doc.setFillColor(0, 0, 0);
   // 4 vertices of a diamond
   const top = { x, y: y - radius };
-  const right = { x: x + radius, y };
-  const bottom = { x, y: y + radius };
-  const left = { x: x - radius, y };
 
   doc.lines(
     [
@@ -74,8 +71,6 @@ export const buildPurchaseOrderPdfDoc = (po: PurchaseOrder): jsPDF => {
     unit: 'pt',
     format: 'a4',
   });
-
-  const pageWidth = doc.internal.pageSize.getWidth(); // ~595.28 pt
 
   // Coordinates matching the exact reference
   const startX = 38;
@@ -219,7 +214,6 @@ export const buildPurchaseOrderPdfDoc = (po: PurchaseOrder): jsPDF => {
   const colDescW = 210;
   const colQtyW = 85;
   const colRateW = 85;
-  const colAmtW = boxWidth - (colSiNoW + colDescW + colQtyW + colRateW); // 97
 
   const cX0 = startX;
   const cX1 = cX0 + colSiNoW;

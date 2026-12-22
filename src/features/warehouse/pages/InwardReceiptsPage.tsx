@@ -21,13 +21,11 @@ import {
   Package,
   RefreshCw,
   Search,
-  Trash2,
   X,
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
   Eye,
-  Edit,
   Plus,
   Maximize2,
   Minimize2,
@@ -702,22 +700,24 @@ const InwardReceiptsPage = ({
 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
           <Tooltip title="Refresh Data">
-            <IconButton
-              onClick={loadData}
-              disabled={loading}
-              sx={{
-                border: '1px solid #e2e8f0',
-                backgroundColor: '#fff',
-                borderRadius: 2,
-                '&:hover': { backgroundColor: '#f8fafc' },
-              }}
-            >
-              <RefreshCw
-                size={18}
-                className={loading ? 'animate-spin' : ''}
-                style={{ color: '#64748b' }}
-              />
-            </IconButton>
+            <span style={{ display: 'inline-flex' }}>
+              <IconButton
+                onClick={loadData}
+                disabled={loading}
+                sx={{
+                  border: '1px solid #e2e8f0',
+                  backgroundColor: '#fff',
+                  borderRadius: 2,
+                  '&:hover': { backgroundColor: '#f8fafc' },
+                }}
+              >
+                <RefreshCw
+                  size={18}
+                  className={loading ? 'animate-spin' : ''}
+                  style={{ color: '#64748b' }}
+                />
+              </IconButton>
+            </span>
           </Tooltip>
           <ExportExcelButton onClick={handleExportReceiptsExcel}>Export Excel</ExportExcelButton>
           {canEdit && (

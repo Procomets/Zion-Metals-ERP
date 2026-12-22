@@ -114,6 +114,11 @@ export const exportAttendanceToExcel = async (params: ExportAttendanceParams) =>
         bgColor = 'FFE8F5E9';
         textColor = 'FF2E7D32';
         text = 'P';
+      } else if (record?.status === 'HF') {
+        presentCount += 0.5;
+        bgColor = 'FFFEF3C7';
+        textColor = 'FFB45309';
+        text = 'HF';
       } else if (record?.status === 'N') {
         presentCount++;
         bgColor = 'FFEDE7F6';

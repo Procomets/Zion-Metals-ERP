@@ -91,7 +91,7 @@ const UserManagementPage = () => {
   const [pageSize, setPageSize] = useState(25);
 
   // Visible columns toggle
-  const [visibleCols, setVisibleCols] = useState({
+  const [visibleCols] = useState({
     user: true,
     email: true,
     role: true,
@@ -136,11 +136,6 @@ const UserManagementPage = () => {
   useEffect(() => {
     load();
   }, []);
-
-  const uniqueRoles = useMemo(
-    () => Array.from(new Set(users.map((u) => u.role).filter(Boolean))).sort(),
-    [users]
-  );
 
   const filteredUsers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

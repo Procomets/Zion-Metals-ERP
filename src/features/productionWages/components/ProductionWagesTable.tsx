@@ -16,7 +16,7 @@ import {
   Button,
   IconButton,
 } from '@mui/material';
-import { Edit2, Plus, Trash2 } from 'lucide-react';
+import { Edit2, Plus } from 'lucide-react';
 import type { ProductionWageData, ProductionWageEntry } from '../types/productionWages';
 import { format } from 'date-fns';
 import { exportProductionWagesToExcel } from '../utils/productionWagesExport';

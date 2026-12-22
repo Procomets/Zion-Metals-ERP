@@ -36,9 +36,6 @@ export const ProtectedRoute = () => {
     if (location.pathname === '/purchase-order' || location.pathname.startsWith('/purchase-order')) {
       return <Navigate to="/accounts/purchase-order" replace />;
     }
-    if (location.pathname === '/proforma-invoice' || location.pathname.startsWith('/proforma-invoice')) {
-      return <Navigate to="/accounts/proforma-invoice" replace />;
-    }
     return <Navigate to="/accounts/finished-goods" replace />;
   }
 
@@ -79,9 +76,6 @@ export const AccountsProtectedRoute = () => {
   if (role.includes('admin')) {
     if (location.pathname === '/accounts/purchase-order' || location.pathname.startsWith('/accounts/purchase-order')) {
       return <Navigate to="/purchase-order" replace />;
-    }
-    if (location.pathname === '/accounts/proforma-invoice' || location.pathname.startsWith('/accounts/proforma-invoice')) {
-      return <Navigate to="/proforma-invoice" replace />;
     }
     return <Navigate to="/dashboard" replace />;
   }

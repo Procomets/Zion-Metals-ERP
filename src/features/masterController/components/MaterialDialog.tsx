@@ -34,6 +34,7 @@ const MaterialDialog = ({ open, onClose, onSave, editMaterial }: Props) => {
         materialId: editMaterial.materialId,
         materialCode: editMaterial.materialCode,
         materialName: editMaterial.materialName,
+        hsnSacCode: editMaterial.hsnSacCode ?? '',
         efficiencyPercentage: editMaterial.efficiencyPercentage,
         minimumStockKg: editMaterial.minimumStockKg,
         currentAvailableQty: editMaterial.currentAvailableQty ?? 0,
@@ -185,6 +186,17 @@ const MaterialDialog = ({ open, onClose, onSave, editMaterial }: Props) => {
                     value={form.materialName}
                     onChange={(e) => set('materialName', e.target.value)}
                     className={inputCls}
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1.5 sm:col-span-2">
+                  <span className={labelCls}>HSN / SAC No.</span>
+                  <input
+                    type="text"
+                    placeholder="e.g. 76020010"
+                    value={form.hsnSacCode ?? ''}
+                    onChange={(e) => set('hsnSacCode', e.target.value.toUpperCase())}
+                    className={`${inputCls} font-mono`}
                   />
                 </label>
               </div>

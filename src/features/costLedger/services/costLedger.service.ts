@@ -226,11 +226,6 @@ export const updateCostEntry = async (
     totalProductionCostPerKg: totals.totalProductionCostPerKg,
     marginPercentage: totals.marginPercentage,
     sellingPricePerKg: totals.sellingPricePerKg,
-    ...(form.soldPricePerKg === null
-      ? { soldPricePerKg: deleteField() }
-      : form.soldPricePerKg !== undefined
-        ? { soldPricePerKg: Number(form.soldPricePerKg) }
-        : {}),
     totalRevenue: totals.totalRevenue,
     totalProfit: totals.totalProfit,
     profitMarginPercentage: totals.profitMarginPercentage,
@@ -373,6 +368,7 @@ export const syncCostLedgerFromProduction = async (
     goodIngotsKg: prod.goodIngots,
     laborCostPerKg: costEntry.laborCostPerKg || 0,
     marginPercentage: costEntry.marginPercentage || costEntry.sellingMarginPercentage || 6,
+    soldPricePerKg: costEntry.soldPricePerKg ?? null,
     materials: updatedMaterials,
   };
 
@@ -395,11 +391,6 @@ export const syncCostLedgerFromProduction = async (
     totalProductionCostPerKg: totals.totalProductionCostPerKg,
     marginPercentage: totals.marginPercentage,
     sellingPricePerKg: totals.sellingPricePerKg,
-    ...(form.soldPricePerKg === null
-      ? { soldPricePerKg: deleteField() }
-      : form.soldPricePerKg !== undefined
-        ? { soldPricePerKg: Number(form.soldPricePerKg) }
-        : {}),
     totalRevenue: totals.totalRevenue,
     totalProfit: totals.totalProfit,
     profitMarginPercentage: totals.profitMarginPercentage,

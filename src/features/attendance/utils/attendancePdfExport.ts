@@ -1,8 +1,6 @@
-﻿import jsPDF from 'jspdf';
+import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { format, getDaysInMonth, isSunday, isToday } from 'date-fns';
-import type { Employee } from '../../employeeMaster/types/employee';
-import type { AttendanceRecord } from '../types/attendance';
 import type { ExportAttendanceParams } from './attendanceExport';
 
 const getBase64ImageFromUrl = async (imageUrl: string): Promise<string> => {
@@ -92,6 +90,11 @@ export const exportAttendanceToPdf = async (params: ExportAttendanceParams) => {
         bgColor = [232, 245, 233]; 
         textColor = [46, 125, 50]; 
         text = 'P';
+      } else if (record?.status === 'HF') {
+        presentCount += 0.5;
+        bgColor = [254, 243, 199];
+        textColor = [180, 83, 9];
+        text = 'HF';
       } else if (record?.status === 'N') {
         presentCount++;
         bgColor = [237, 231, 246]; 
@@ -100,7 +103,7 @@ export const exportAttendanceToPdf = async (params: ExportAttendanceParams) => {
       } else if (record?.status === 'Absent') {
         bgColor = [255, 235, 238]; 
         textColor = [198, 40, 40]; 
-        text = 'A';
+        text = 'AB';
       } else if (record?.status === 'P/N') {
         presentCount += 2;
         bgColor = [227, 242, 253]; 

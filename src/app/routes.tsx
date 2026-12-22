@@ -33,7 +33,8 @@ import AttendancePage from '../features/attendance/pages/AttendancePage';
 import SalarySheetPage from '../features/salarySheet/pages/SalarySheetPage';
 import ProductionWagesPage from '../features/productionWages/pages/ProductionWagesPage';
 import PurchaseOrderPage from '../features/purchaseOrder/pages/PurchaseOrderPage';
-import ProformaInvoicePage from '../features/proformaInvoice/pages/ProformaInvoicePage';
+import InvoiceDcPage from '../features/invoiceDc/pages/InvoiceDcPage';
+import RawMaterialSalesPage from '../features/rawMaterialSales/pages/RawMaterialSalesPage';
 import GeneralSettingsPage from '../features/generalSettings/pages/GeneralSettingsPage';
 
 export const router = createBrowserRouter([
@@ -152,12 +153,12 @@ export const router = createBrowserRouter([
             element: <Navigate to="/purchase-order" replace />,
           },
           {
-            path: 'proforma-invoice',
-            element: <ProformaInvoicePage />,
+            path: 'invoice-dc',
+            element: <InvoiceDcPage />,
           },
           {
-            path: 'proforma-invoices',
-            element: <Navigate to="/proforma-invoice" replace />,
+            path: 'raw-material-sales',
+            element: <RawMaterialSalesPage />,
           },
         ],
       },
@@ -189,14 +190,6 @@ export const router = createBrowserRouter([
           {
             path: 'accounts/purchase-orders',
             element: <Navigate to="/accounts/purchase-order" replace />,
-          },
-          {
-            path: 'accounts/proforma-invoice',
-            element: <ProformaInvoicePage accountsMode />,
-          },
-          {
-            path: 'accounts/proforma-invoices',
-            element: <Navigate to="/accounts/proforma-invoice" replace />,
           },
           {
             path: 'accounts/employee-master',
