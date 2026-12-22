@@ -548,15 +548,13 @@ const ProductionWagesTable = forwardRef<ProductionWagesTableRef, ProductionWages
                     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.5, whiteSpace: 'nowrap' }}>
                       <span>{row.date}</span>
                       {!readonly && (
-                        <IconButton
-                          size="small"
-                          color="error"
-                          title="Delete Entry"
+                        <button
+                          type="button"
                           onClick={() => handleDeleteEntry(index)}
-                          sx={{ p: 0.2, ml: 0.5 }}
+                          className="ml-1 px-2 py-0.5 rounded-[6px] text-[10.5px] font-semibold border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 cursor-pointer"
                         >
-                          <Trash2 size={13} />
-                        </IconButton>
+                          Delete
+                        </button>
                       )}
                     </Box>
                   </StyledTableCell>

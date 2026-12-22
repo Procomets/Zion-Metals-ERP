@@ -4,6 +4,7 @@ import {
   updateDoc,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   query,
   orderBy,
@@ -14,6 +15,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../../../firebase/firebaseConfig';
 import type { MaterialMaster, MaterialMasterFormData } from '../types/materialMaster.types';
+import { setWarehouseStockForMaterial } from '../../warehouse/services/warehouse.service';
 
 const COL = 'materialMaster';
 
@@ -78,6 +80,15 @@ export const addMaterial = async (
   };
 
   const ref = await addDoc(collection(db, COL), payload);
+  await setWarehouseStockForMaterial({
+    materialDocId: ref.id,
+    materialId,
+    materialCode: payload.materialCode,
+    materialName: payload.materialName,
+    minimumStockKg: payload.minimumStockKg,
+    efficiencyPercentage: payload.efficiencyPercentage,
+    currentStockKg: payload.currentAvailableQty,
+  });
   return ref.id;
 };
 
@@ -99,6 +110,21 @@ export const updateMaterial = async (
   Object.keys(payload).forEach((k) => payload[k] === undefined && delete payload[k]);
 
   await updateDoc(doc(db, COL, id), payload);
+
+  const updatedSnap = await getDoc(doc(db, COL, id));
+  if (updatedSnap.exists()) {
+    const data = updatedSnap.data() as MaterialMaster;
+    await setWarehouseStockForMaterial({
+      materialDocId: id,
+      materialId: data.materialId || id,
+      materialCode: data.materialCode,
+      materialName: data.materialName,
+      minimumStockKg: Number(data.minimumStockKg) || 0,
+      efficiencyPercentage: Number(data.efficiencyPercentage) || 0,
+      currentStockKg:
+        form.currentAvailableQty !== undefined ? Number(form.currentAvailableQty) : undefined,
+    });
+  }
 };
 
 // Toggle material status (Active / Disabled)

@@ -250,8 +250,8 @@ const AttendancePage: React.FC = () => {
   }
 
   return (
-    <Box sx={{ p: 3 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, flexWrap: 'wrap', gap: 2 }}>
+    <Box className="max-w-full">
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2.5, flexWrap: 'wrap', gap: 2 }}>
         <h1 className="text-[22px] font-bold text-slate-900 tracking-tight">
           Attendance Management
         </h1>

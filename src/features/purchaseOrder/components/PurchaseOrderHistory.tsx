@@ -39,6 +39,7 @@ import type { PurchaseOrder } from '../types/purchaseOrder.types';
 interface Props {
   orders: PurchaseOrder[];
   loading: boolean;
+  canEdit?: boolean;
   canDelete: boolean; // false for accounts team
   onEdit: (order: PurchaseOrder) => void;
   onDelete: (order: PurchaseOrder) => void;
@@ -49,6 +50,7 @@ interface Props {
 export const PurchaseOrderHistory: React.FC<Props> = ({
   orders,
   loading,
+  canEdit = true,
   canDelete,
   onEdit,
   onDelete,
@@ -143,9 +145,21 @@ export const PurchaseOrderHistory: React.FC<Props> = ({
           <TableContainer
             component={Paper}
             variant="outlined"
-            sx={{ borderRadius: 2, overflowX: 'auto' }}
+            sx={{ borderRadius: 2, overflowX: 'auto', borderColor: '#cbd5e1' }}
           >
-            <Table size="medium">
+            <Table
+              size="medium"
+              sx={{
+                borderCollapse: 'collapse',
+                '& th, & td': {
+                  borderRight: '1px solid #e2e8f0',
+                  borderBottom: '1px solid #e2e8f0',
+                },
+                '& th:last-child, & td:last-child': {
+                  borderRight: 'none',
+                },
+              }}
+            >
               <TableHead sx={{ bgcolor: '#f8fafc' }}>
                 <TableRow>
                   <TableCell sx={{ fontWeight: 700, fontSize: '0.8rem', color: '#475569' }}>
@@ -260,54 +274,41 @@ export const PurchaseOrderHistory: React.FC<Props> = ({
                     </TableCell>
 
                     {/* Actions: Generate PDF, Edit, Delete (Admin only) */}
-                    <TableCell align="center">
-                      <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
-                        {/* Preview / View PDF */}
-                        <Tooltip title="Preview PDF">
-                          <IconButton
-                            size="small"
-                            color="primary"
-                            onClick={() => onPreview(order)}
-                          >
-                            <Eye size={17} />
-                          </IconButton>
-                        </Tooltip>
-
-                        {/* Generate / Download PDF */}
-                        <Tooltip title="Generate & Download PDF">
-                          <IconButton
-                            size="small"
-                            sx={{ color: '#d32f2f' }}
-                            onClick={() => onGeneratePdf(order)}
-                          >
-                            <FileDown size={17} />
-                          </IconButton>
-                        </Tooltip>
-
-                        {/* Edit Option */}
-                        <Tooltip title="Edit Purchase Order">
-                          <IconButton
-                            size="small"
-                            color="info"
+                    <TableCell align="center" sx={{ whiteSpace: 'nowrap' }}>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onPreview(order)}
+                          className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                          Preview
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onGeneratePdf(order)}
+                          className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer"
+                        >
+                          PDF
+                        </button>
+                        {canEdit && (
+                          <button
+                            type="button"
                             onClick={() => onEdit(order)}
+                            className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
                           >
-                            <Edit2 size={17} />
-                          </IconButton>
-                        </Tooltip>
-
-                        {/* Delete Option - ONLY rendered if canDelete is true! Accounts team cannot see this! */}
-                        {canDelete && (
-                          <Tooltip title="Delete Purchase Order (Admin Only)">
-                            <IconButton
-                              size="small"
-                              color="error"
-                              onClick={() => setDeleteTarget(order)}
-                            >
-                              <Trash2 size={17} />
-                            </IconButton>
-                          </Tooltip>
+                            Edit
+                          </button>
                         )}
-                      </Box>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(order)}
+                            className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}

@@ -58,7 +58,9 @@ const getVendorTypeBadgeClass = (category: VendorCategory) => {
 };
 
 const VendorMasterPage = ({ noDelete = false }: { noDelete?: boolean }) => {
-  const { user } = useAuth();
+  const { user, canEditModule, canDeleteModule } = useAuth();
+  const canEdit = canEditModule('vendorMaster');
+  const canDelete = !noDelete && canDeleteModule('vendorMaster');
   const [vendors, setVendors] = useState<VendorMaster[]>([]);
   const [loading, setLoading] = useState(true);
   const [tableMaximized, setTableMaximized] = useState(false);
@@ -336,17 +338,19 @@ const VendorMasterPage = ({ noDelete = false }: { noDelete?: boolean }) => {
               Advanced
             </Button>
 
-            <Button
-              variant="contained"
-              startIcon={<Plus size={15} />}
-              onClick={() => {
-                setEditVendor(null);
-                setAddEditOpen(true);
-              }}
-              sx={{ height: 40, px: 2.25, fontSize: '0.8rem' }}
-            >
-              Add Vendor
-            </Button>
+            {canEdit && (
+              <Button
+                variant="contained"
+                startIcon={<Plus size={15} />}
+                onClick={() => {
+                  setEditVendor(null);
+                  setAddEditOpen(true);
+                }}
+                sx={{ height: 40, px: 2.25, fontSize: '0.8rem' }}
+              >
+                Add Vendor
+              </Button>
+            )}
           </div>
         </div>
 
@@ -638,17 +642,19 @@ const VendorMasterPage = ({ noDelete = false }: { noDelete?: boolean }) => {
                       </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditVendor(v);
-                              setAddEditOpen(true);
-                            }}
-                            className="px-2.5 py-1 rounded-lg text-[11.5px] font-semibold bg-amber-50 text-amber-600 hover:bg-amber-100 transition-colors cursor-pointer"
-                          >
-                            Edit
-                          </button>
-                          {!noDelete && (
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditVendor(v);
+                                setAddEditOpen(true);
+                              }}
+                              className="px-2.5 py-1 rounded-lg text-[11.5px] font-semibold bg-amber-50 text-amber-600 hover:bg-amber-100 transition-colors cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                          )}
+                          {canDelete && (
                             <button
                               type="button"
                               onClick={() => setDeleteConfirm(v)}
@@ -656,6 +662,9 @@ const VendorMasterPage = ({ noDelete = false }: { noDelete?: boolean }) => {
                             >
                               Delete
                             </button>
+                          )}
+                          {!canEdit && !canDelete && (
+                            <span className="text-[11px] text-slate-400">Locked</span>
                           )}
                         </div>
                       </td>

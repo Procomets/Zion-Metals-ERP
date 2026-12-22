@@ -1,11 +1,14 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
-  Dialog, DialogTitle, DialogContent, DialogActions,
-  Button, TextField, Typography, Box,
-  CircularProgress, MenuItem,
-  FormControlLabel, Checkbox, useTheme, useMediaQuery
+  Dialog,
+  DialogContent,
+  Button,
+  CircularProgress,
+  IconButton,
+  useTheme,
+  useMediaQuery,
 } from '@mui/material';
-import { X, Calculator, RefreshCw } from 'lucide-react';
+import { X, RefreshCw } from 'lucide-react';
 import {
   buildEmptyCostForm,
   calculateTotals,
@@ -34,10 +37,16 @@ interface Props {
 const normalizeAlloyKey = (s: string) =>
   (s || '').replace(/[\s\-_()]/g, '').toUpperCase();
 
+const inputCls =
+  'w-full h-10 px-3 rounded-[10px] border border-slate-200 bg-white text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 disabled:bg-slate-50 disabled:text-slate-500';
+const labelCls = 'text-[10.5px] font-bold uppercase tracking-wider text-slate-600';
+
 const CostEntryDialog = ({ open, onClose, onSave, editEntry, productionManager, existingCostLedgerEntries = [], initialHeatNo }: Props) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-  const { profile } = useAuth();
+  const { profile, canViewModule, canEditModule } = useAuth();
+  const canViewProfit = !productionManager && canViewModule('costLedgerProfit');
+  const canEditProfit = !productionManager && canEditModule('costLedgerProfit');
   const { getByModule, loading: materialsLoading } = useMaterials();
   const activeMaterials = useMemo(() => getByModule('costLedger'), [getByModule]);
 
@@ -193,6 +202,7 @@ const CostEntryDialog = ({ open, onClose, onSave, editEntry, productionManager, 
       });
 
       setForm({
+        productionId: editEntry.productionId || '',
         heatNo: editEntry.heatNo,
         date: dateStr,
         alloyType: editEntry.alloyType,
@@ -202,11 +212,13 @@ const CostEntryDialog = ({ open, onClose, onSave, editEntry, productionManager, 
         goodIngotsKg: editEntry.goodIngotsKg || 0,
         laborCostPerKg: editEntry.laborCostPerKg ?? 0,
         marginPercentage: editEntry.marginPercentage ?? editEntry.sellingMarginPercentage ?? 6,
+        soldPricePerKg: editEntry.soldPricePerKg ?? null,
         materials: mergedMaterials,
       });
     } else {
       setForm({
         ...buildEmptyCostForm(activeMaterials),
+        soldPricePerKg: null,
         employeeName: profile?.name || '',
         role: profile?.role || '',
       });
@@ -270,6 +282,7 @@ const CostEntryDialog = ({ open, onClose, onSave, editEntry, productionManager, 
 
       return {
         ...prev,
+        productionId: selected.productionId || '',
         heatNo: selected.heatNo,
         date: dateStr,
         alloyType: selected.alloyType,
@@ -306,6 +319,7 @@ const CostEntryDialog = ({ open, onClose, onSave, editEntry, productionManager, 
 
       await onSave({
         ...form,
+        soldPricePerKg: canEditProfit ? form.soldPricePerKg : undefined,
         materials: mappedMaterials,
       });
       onClose();
@@ -317,363 +331,524 @@ const CostEntryDialog = ({ open, onClose, onSave, editEntry, productionManager, 
   };
 
   const isFormLoading = materialsLoading;
+  const usedMaterials = useMemo(
+    () => form.materials.filter((m) => Number(m.weightKg) > 0),
+    [form.materials]
+  );
 
   return (
-    <Dialog 
-      open={open} 
-      onClose={onClose} 
-      maxWidth="lg" 
+    <Dialog
+      open={open}
+      onClose={() => !saving && onClose()}
+      maxWidth="lg"
       fullWidth
       fullScreen={isMobile}
-      slotProps={{ paper: { className: isMobile ? "text-slate-800 m-0 w-full h-full" : "rounded-xl max-h-[95vh] text-slate-800" } }}
+      disableRestoreFocus
+      slotProps={{
+        paper: {
+          sx: {
+            borderRadius: isMobile ? 0 : '18px',
+            bgcolor: '#F8FAFC',
+            maxHeight: isMobile ? '100vh' : '94vh',
+            overflow: 'hidden',
+          },
+        },
+      }}
     >
-      {/* Header */}
-      <DialogTitle className="flex items-center justify-between border-b border-slate-100 py-4 px-6 bg-slate-50/50">
-        <div className="flex items-center gap-2">
-          <div className="p-2 bg-[#0B0F17] text-white rounded-lg">
-            <Calculator size={18} />
-          </div>
-          <div>
-            <Typography className="font-bold text-lg leading-tight">
-              {editEntry ? 'Edit Cost Entry' : 'Add Cost Ledger Entry'}
-            </Typography>
-            <Typography className="text-xs text-slate-500 font-normal">
-              Enter material rates and production sales details.
-            </Typography>
-          </div>
+      {/* Clean White Header */}
+      <div className="bg-white border-b border-slate-200 px-6 py-4 flex items-start justify-between gap-3 flex-shrink-0">
+        <div>
+          <h2 className="text-[17px] font-bold text-[#0F3D5E]">
+            {editEntry ? `Edit Cost Entry — ${editEntry.heatNo}` : 'Add Cost Ledger Entry'}
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Enter material rates and production sales details.
+          </p>
         </div>
-        <button onClick={onClose} className="text-slate-400 hover:text-slate-600 transition-colors">
-          <X size={20} />
-        </button>
-      </DialogTitle>
 
-      <DialogContent className="py-6 px-6 overflow-y-auto">
+        <IconButton
+          size="small"
+          onClick={onClose}
+          disabled={saving}
+          aria-label="Close"
+          sx={{
+            color: '#64748B',
+            border: '1px solid #E2E8F0',
+            width: 32,
+            height: 32,
+            borderRadius: '10px',
+            '&:hover': { bgcolor: '#F8FAFC', color: '#0F172A' },
+          }}
+        >
+          <X size={16} />
+        </IconButton>
+      </div>
+
+      <DialogContent sx={{ p: 3, overflowY: 'auto' }}>
         {error && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg font-medium">
+          <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl font-medium">
             {error}
           </div>
         )}
 
         {isFormLoading ? (
-          <Box sx={{ py: 6, textAlign: 'center' }}>
-            <CircularProgress size={32} />
-            <Typography sx={{ mt: 2, fontSize: '0.9rem', color: 'text.secondary' }}>
+          <div className="py-12 text-center">
+            <CircularProgress size={28} />
+            <p className="mt-3 text-xs text-slate-500 font-medium">
               Loading materials master data...
-            </Typography>
-          </Box>
+            </p>
+          </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Left Panel - General and Production info */}
-            <div className="lg:col-span-4 space-y-4">
-              <div className="bg-white p-4 border border-slate-200 rounded-lg space-y-4">
-                <Typography className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Left Column: General Information + Sales & Revenue Setup */}
+            <div className="lg:col-span-5 space-y-5">
+              {/* Card 1: General Information */}
+              <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+                <h3 className="text-[13px] font-bold uppercase tracking-wider text-slate-800 pb-2.5 border-b border-slate-100">
                   General Information
-                </Typography>
+                </h3>
 
-                {/* Heat Selection */}
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Select Heat from Production *</label>
+                <label className="flex flex-col gap-1.5">
+                  <span className={labelCls}>
+                    Select Heat from Production <span className="text-rose-500">*</span>
+                  </span>
                   {heatsLoading ? (
                     <div className="flex items-center gap-2 py-2 text-slate-500 text-xs">
                       <RefreshCw size={14} className="animate-spin" /> Loading production heats...
                     </div>
                   ) : (
-                    <TextField
-                      select
-                      fullWidth
-                      size="small"
+                    <select
                       value={form.heatNo}
                       onChange={(e) => handleHeatChange(e.target.value)}
                       disabled={!!editEntry || !!initialHeatNo}
-                      className="bg-slate-50/50"
-                      slotProps={{
-                        select: {
-                          MenuProps: { slotProps: { paper: { sx: { maxHeight: 300 } } } }
-                        }
-                      }}
+                      className={inputCls}
                     >
-                      <MenuItem value="" disabled>-- Select a Heat Number --</MenuItem>
+                      <option value="">-- Select a Heat Number --</option>
                       {heats.map((h) => (
-                        <MenuItem key={h.id} value={h.heatNo}>
-                          {h.heatNo} ({h.alloyType} - {new Date(h.date instanceof Timestamp ? h.date.seconds * 1000 : h.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })})
-                        </MenuItem>
+                        <option key={h.id} value={h.heatNo}>
+                          {h.productionId ? `${h.productionId} • ` : ''}
+                          {h.heatNo} ({h.alloyType} —{' '}
+                          {new Date(
+                            h.date instanceof Timestamp ? h.date.seconds * 1000 : h.date
+                          ).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
+                          )
+                        </option>
                       ))}
-                    </TextField>
+                    </select>
                   )}
+                </label>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <label className="flex flex-col gap-1.5">
+                    <span className={labelCls}>Process ID</span>
+                    <input
+                      type="text"
+                      disabled
+                      value={(form as { productionId?: string }).productionId || '—'}
+                      className={`${inputCls} font-mono font-bold text-[#0F3D5E]`}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5">
+                    <span className={labelCls}>Heat No</span>
+                    <input
+                      type="text"
+                      disabled
+                      value={form.heatNo || '—'}
+                      className={`${inputCls} font-mono font-semibold`}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5">
+                    <span className={labelCls}>Alloy Type</span>
+                    <input
+                      type="text"
+                      disabled
+                      value={form.alloyType || '—'}
+                      className={inputCls}
+                    />
+                  </label>
                 </div>
 
-                {/* Heat No Manual override display */}
-                <div className="grid grid-cols-2 gap-3">
-                  <TextField
-                    label="Heat No"
-                    size="small"
-                    value={form.heatNo}
-                    disabled
-                    fullWidth
-                    className="bg-slate-100"
-                  />
-                  <TextField
-                    label="Alloy Type"
-                    size="small"
-                    value={form.alloyType}
-                    disabled
-                    fullWidth
-                    className="bg-slate-100"
-                  />
-                </div>
-
-                <div>
-                  <TextField
-                    label="Date"
+                <label className="flex flex-col gap-1.5">
+                  <span className={labelCls}>Date</span>
+                  <input
                     type="date"
-                    size="small"
                     value={form.date}
                     onChange={(e) => set('date', e.target.value)}
-                    fullWidth
-                    slotProps={{
-                      inputLabel: { shrink: true },
-                      input: {
-                        onClick: (e) => {
-                          try {
-                            (e.target as any).showPicker?.();
-                          } catch (err) {}
-                        }
-                      }
-                    }}
+                    className={inputCls}
                   />
-                </div>
+                </label>
 
-                {/* Employee attribution */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <TextField
-                    label="Employee Name *"
-                    size="small"
-                    value={form.employeeName}
-                    onChange={(e) => set('employeeName', e.target.value)}
-                    fullWidth
-                    placeholder="e.g. John Doe"
-                  />
-                  <TextField
-                    label="Employee Role *"
-                    size="small"
-                    value={form.role}
-                    onChange={(e) => set('role', e.target.value)}
-                    fullWidth
-                    placeholder="e.g. Supervisor"
-                  />
+                  <label className="flex flex-col gap-1.5">
+                    <span className={labelCls}>
+                      Employee Name <span className="text-rose-500">*</span>
+                    </span>
+                    <input
+                      type="text"
+                      value={form.employeeName}
+                      onChange={(e) => set('employeeName', e.target.value)}
+                      placeholder="e.g. John Doe"
+                      className={inputCls}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5">
+                    <span className={labelCls}>
+                      Employee Role <span className="text-rose-500">*</span>
+                    </span>
+                    <input
+                      type="text"
+                      value={form.role}
+                      onChange={(e) => set('role', e.target.value)}
+                      placeholder="e.g. Supervisor"
+                      className={inputCls}
+                    />
+                  </label>
                 </div>
+              </section>
 
-                <div className="flex items-center justify-between">
-                  <FormControlLabel
-                    control={
-                      <Checkbox
-                        checked={form.notified}
-                        onChange={(e) => set('notified', e.target.checked)}
-                        color="primary"
+              {/* Card 2: Sales & Revenue Setup */}
+              <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+                <h3 className="text-[13px] font-bold uppercase tracking-wider text-slate-800 pb-2.5 border-b border-slate-100">
+                  Sales &amp; Revenue Setup
+                </h3>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="flex flex-col gap-1.5">
+                    <span className={labelCls}>Good Ingots Produced (Kg)</span>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        disabled
+                        value={form.goodIngotsKg || ''}
+                        placeholder="0"
+                        className={`${inputCls} pr-9 text-right font-mono font-semibold`}
                       />
-                    }
-                    label={<span className="text-xs font-semibold text-slate-700">Notified to Management</span>}
-                  />
-                </div>
-              </div>
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 pointer-events-none">
+                        Kg
+                      </span>
+                    </div>
+                  </label>
 
-              {/* Sales Cost Section */}
-              <div className="bg-white p-4 border border-slate-200 rounded-lg space-y-4">
-                <Typography className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                  Sales & Revenue Setup
-                </Typography>
-
-                <div>
-                  <TextField
-                    label="Good Ingots Produced (Kg)"
-                    size="small"
-                    type="number"
-                    value={form.goodIngotsKg || ''}
-                    disabled
-                    fullWidth
-                    className="bg-slate-100"
-                    slotProps={{
-                      input: {
-                        endAdornment: <span className="text-xs text-slate-400 font-semibold">Kg</span>
-                      }
-                    }}
-                  />
-                </div>
-
-                <div>
-                  <TextField
-                    label="Labor Cost per Kg (₹/Kg) *"
-                    size="small"
-                    type="number"
-                    value={form.laborCostPerKg || ''}
-                    onChange={(e) => setNum('laborCostPerKg', e.target.value)}
-                    fullWidth
-                    slotProps={{
-                      input: {
-                        startAdornment: <span className="text-xs text-slate-400 mr-1 font-semibold">₹</span>,
-                        endAdornment: <span className="text-xs text-slate-400 font-semibold">/Kg</span>
-                      }
-                    }}
-                  />
+                  <label className="flex flex-col gap-1.5">
+                    <span className={labelCls}>
+                      Labor Cost / Kg <span className="text-rose-500">*</span>
+                    </span>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 pointer-events-none">
+                        ₹
+                      </span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={form.laborCostPerKg || ''}
+                        onChange={(e) => setNum('laborCostPerKg', e.target.value)}
+                        placeholder="0.00"
+                        className={`${inputCls} pl-6 pr-10 text-right font-mono`}
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 pointer-events-none">
+                        /Kg
+                      </span>
+                    </div>
+                  </label>
                 </div>
 
                 {!productionManager && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <TextField
-                      label="Selling Margin (%) *"
-                      size="small"
-                      type="number"
-                      value={form.marginPercentage || ''}
-                      onChange={(e) => setNum('marginPercentage', e.target.value)}
-                      fullWidth
-                      slotProps={{
-                        input: {
-                          endAdornment: <span className="text-xs text-slate-400 font-semibold">%</span>
-                        }
-                      }}
-                    />
-                    <TextField
-                      label="Selling Price per Kg (Auto)"
-                      size="small"
-                      type="number"
-                      value={liveTotals.sellingPricePerKg ? liveTotals.sellingPricePerKg.toFixed(4) : ''}
-                      disabled
-                      fullWidth
-                      className="bg-slate-100"
-                      slotProps={{
-                        input: {
-                          startAdornment: <span className="text-xs text-slate-400 mr-1 font-semibold">₹</span>,
-                          endAdornment: <span className="text-xs text-slate-400 font-semibold">/Kg</span>
-                        }
-                      }}
-                    />
-                  </div>
-                )}
-              </div>
+                    <label className="flex flex-col gap-1.5">
+                      <span className={labelCls}>
+                        Selling Margin (%) <span className="text-rose-500">*</span>
+                      </span>
+                      <div className="relative">
+                        <input
+                          type="number"
+                          step="0.1"
+                          min="0"
+                          value={form.marginPercentage || ''}
+                          onChange={(e) => setNum('marginPercentage', e.target.value)}
+                          placeholder="0"
+                          className={`${inputCls} pr-8 text-right font-mono`}
+                        />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 pointer-events-none">
+                          %
+                        </span>
+                      </div>
+                    </label>
 
-              {/* Real-time calculated Profit Metrics */}
-              <div className="bg-slate-900 text-white p-4 rounded-lg space-y-3 shadow-md">
-                <Typography className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                  Live Cost Sheet Summary
-                </Typography>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <span className="text-slate-400">Total Input:</span>
-                    <div className="font-bold text-sm text-slate-100">{liveTotals.totalInputKg.toLocaleString()} Kg</div>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Yield Efficiency:</span>
-                    <div className="font-bold text-sm text-slate-100">{liveTotals.efficiencyPercentage}%</div>
-                  </div>
-                  <div className="mt-2">
-                    <span className="text-slate-400">Total Material Cost:</span>
-                    <div className="font-bold text-sm text-amber-400">₹{liveTotals.totalMaterialCost.toLocaleString()}</div>
-                  </div>
-                  <div className="mt-2">
-                    <span className="text-slate-400">Mat Cost per Kg:</span>
-                    <div className="font-bold text-sm text-amber-300">₹{liveTotals.materialCostPerKg.toLocaleString()}/Kg</div>
-                  </div>
-                  <div className="mt-2">
-                    <span className="text-slate-400">Labor Cost per Kg:</span>
-                    <div className="font-bold text-sm text-blue-300">₹{liveTotals.laborCostPerKg.toLocaleString()}/Kg</div>
-                  </div>
-                  <div className="mt-2">
-                    <span className="text-slate-400">Total Prod Cost:</span>
-                    <div className="font-bold text-sm text-amber-400">₹{liveTotals.totalProductionCost.toLocaleString()}</div>
-                  </div>
-                  <div className="mt-2">
-                    <span className="text-slate-400">Production Cost per Kg:</span>
-                    <div className="font-bold text-sm text-emerald-300">₹{liveTotals.totalProductionCostPerKg.toLocaleString()}/Kg</div>
-                  </div>
-                </div>
-                {!productionManager && (
-                  <div className="border-t border-slate-800 pt-2 flex items-center justify-between text-xs mt-2">
-                    <span className="text-slate-400">Selling Margin % (Selling Price):</span>
-                    <span className="font-extrabold text-sm text-emerald-400">
-                      {form.marginPercentage}% (₹{liveTotals.sellingPricePerKg.toFixed(4)}/Kg)
-                    </span>
+                    <label className="flex flex-col gap-1.5">
+                      <span className={labelCls}>Selling Price / Kg (Auto)</span>
+                      <div className="relative">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 pointer-events-none">
+                          ₹
+                        </span>
+                        <input
+                          type="text"
+                          disabled
+                          value={
+                            liveTotals.sellingPricePerKg
+                              ? liveTotals.sellingPricePerKg.toFixed(2)
+                              : '0.00'
+                          }
+                          className={`${inputCls} pl-6 pr-10 text-right font-mono font-semibold`}
+                        />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 pointer-events-none">
+                          /Kg
+                        </span>
+                      </div>
+                    </label>
                   </div>
                 )}
-              </div>
+
+                {canViewProfit && (
+                  <label className="flex flex-col gap-1.5">
+                    <span className={labelCls}>Sold Cost / Kg (Optional)</span>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 pointer-events-none">
+                        ₹
+                      </span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        disabled={!canEditProfit}
+                        value={
+                          form.soldPricePerKg !== undefined && form.soldPricePerKg !== null
+                            ? form.soldPricePerKg
+                            : ''
+                        }
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setForm((prev) => ({
+                            ...prev,
+                            soldPricePerKg: raw.trim() === '' ? null : parseFloat(raw) || 0,
+                          }));
+                        }}
+                        placeholder="Leave blank if not sold"
+                        className={`${inputCls} pl-6 pr-10 text-right font-mono`}
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 pointer-events-none">
+                        /Kg
+                      </span>
+                    </div>
+                  </label>
+                )}
+              </section>
             </div>
 
-            {/* Right Panel - Excel-like ledger grid for rates */}
-            <div className="lg:col-span-8 flex flex-col">
-              <div className="border border-slate-200 rounded-lg overflow-hidden flex-1 flex flex-col bg-slate-50">
-                <div className="bg-slate-100 px-4 py-2 border-b border-slate-200 flex items-center justify-between">
-                  <Typography className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                    Excel-Like Materials Rates Ledger
-                  </Typography>
-                  <span className="text-[10px] text-slate-500 bg-slate-200 px-2 py-0.5 rounded font-mono">
-                    Quantities imported from Production
+            {/* Right Column: Materials Rates Ledger + Live Cost Sheet Summary */}
+            <div className="lg:col-span-7 flex flex-col gap-5">
+              <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden flex flex-col">
+                <div className="bg-slate-50 px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-[13px] font-bold uppercase tracking-wider text-slate-800">
+                      Materials Rates Ledger
+                    </h3>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Showing only raw materials consumed in this production heat
+                    </p>
+                  </div>
+                  <span className="text-[11px] font-semibold text-slate-600 bg-white border border-slate-200 px-2.5 py-1 rounded-lg">
+                    {usedMaterials.length} material{usedMaterials.length === 1 ? '' : 's'}
                   </span>
                 </div>
 
-                <div className="overflow-y-auto overflow-x-auto max-h-[500px] flex-1 w-full">
-                  <table className="min-w-full divide-y divide-slate-200 border-collapse">
-                    <thead className="bg-slate-50 sticky top-0 z-10 shadow-sm">
-                      <tr>
-                        <th scope="col" className="px-3 py-2 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200 w-8">#</th>
-                        <th scope="col" className="px-4 py-2 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">Material Name</th>
-                        <th scope="col" className="px-4 py-2 text-right text-[10px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200 w-28">Quantity (Kg)</th>
-                        <th scope="col" className="px-4 py-2 text-right text-[10px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200 w-36">Rate (₹/Kg)</th>
-                        <th scope="col" className="px-4 py-2 text-right text-[10px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200 w-36">Amount (₹)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="bg-white divide-y divide-slate-200">
-                      {form.materials.map((m, index) => {
-                        const qty = m.weightKg;
-                        const rate = m.ratePerKg;
-                        const amount = m.amount;
-                        const hasQty = qty > 0;
+                {usedMaterials.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-slate-500">
+                    {form.heatNo
+                      ? 'No raw material quantities recorded for this heat.'
+                      : 'Select a heat from Production to enter rates for consumed raw materials.'}
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto max-h-[380px] overflow-y-auto">
+                    <table className="min-w-full border-collapse">
+                      <thead className="bg-slate-50 sticky top-0 z-10 border-b border-slate-200">
+                        <tr>
+                          <th className="px-4 py-2.5 text-left text-[10.5px] font-bold text-slate-500 uppercase tracking-wider w-10 border-r border-slate-200">
+                            #
+                          </th>
+                          <th className="px-4 py-2.5 text-left text-[10.5px] font-bold text-slate-500 uppercase tracking-wider border-r border-slate-200">
+                            Material
+                          </th>
+                          <th className="px-4 py-2.5 text-right text-[10.5px] font-bold text-slate-500 uppercase tracking-wider w-28 border-r border-slate-200">
+                            Qty (Kg)
+                          </th>
+                          <th className="px-4 py-2.5 text-right text-[10.5px] font-bold text-slate-500 uppercase tracking-wider w-36 border-r border-slate-200">
+                            Rate (₹/Kg)
+                          </th>
+                          <th className="px-4 py-2.5 text-right text-[10.5px] font-bold text-slate-500 uppercase tracking-wider w-36">
+                            Amount (₹)
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="bg-white divide-y divide-slate-200">
+                        {usedMaterials.map((m, index) => {
+                          const qty = m.weightKg;
+                          const rate = m.ratePerKg;
+                          const amount = m.amount;
 
-                        return (
-                          <tr
-                            key={m.materialId}
-                            className={`hover:bg-slate-50 transition-colors ${hasQty ? 'bg-amber-50/10 font-medium' : 'opacity-60'}`}
+                          return (
+                            <tr key={m.materialId} className="hover:bg-slate-50 transition-colors">
+                              <td className="px-4 py-2.5 text-slate-400 font-mono text-xs border-r border-slate-200">
+                                {index + 1}
+                              </td>
+                              <td className="px-4 py-2.5 text-xs text-slate-800 border-r border-slate-200">
+                                <span className="font-bold">{m.materialCode}</span>
+                                <span className="text-[11px] text-slate-400 block">
+                                  {m.materialName}
+                                </span>
+                              </td>
+                              <td className="px-4 py-2.5 text-xs text-right font-mono font-semibold text-slate-800 border-r border-slate-200">
+                                {qty.toLocaleString()}
+                              </td>
+                              <td className="px-4 py-2.5 text-xs text-right border-r border-slate-200">
+                                <div className="relative inline-block w-28">
+                                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 font-semibold pointer-events-none">
+                                    ₹
+                                  </span>
+                                  <input
+                                    type="number"
+                                    value={rate === 0 ? '' : rate}
+                                    onChange={(e) => setMaterialRate(m.materialId, e.target.value)}
+                                    min="0"
+                                    step="0.01"
+                                    placeholder="0.00"
+                                    className="w-full h-8 pl-6 pr-2 text-right text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-slate-900 font-mono"
+                                  />
+                                </div>
+                              </td>
+                              <td className="px-4 py-2.5 text-xs text-right font-mono font-bold text-slate-900">
+                                {amount > 0
+                                  ? `₹${amount.toLocaleString(undefined, {
+                                      minimumFractionDigits: 2,
+                                      maximumFractionDigits: 2,
+                                    })}`
+                                  : '—'}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      <tfoot className="bg-slate-50 border-t border-slate-200">
+                        <tr>
+                          <td
+                            colSpan={2}
+                            className="px-4 py-2.5 text-right text-[11px] font-bold uppercase tracking-wider text-slate-600 border-r border-slate-200"
                           >
-                            <td className="px-3 py-1.5 text-slate-400 font-mono text-[10px] text-center border-r border-slate-100">
-                              {index + 1}
-                            </td>
-                            <td className="px-4 py-1.5 text-xs text-slate-700">
-                              <span className="font-semibold">{m.materialCode}</span>
-                              <span className="text-[10px] text-slate-400 block -mt-0.5">{m.materialName}</span>
-                            </td>
-                            <td className="px-4 py-1.5 text-xs text-right font-mono text-slate-600">
-                              {hasQty ? qty.toLocaleString() : <span className="text-slate-300">—</span>}
-                            </td>
-                            <td className="px-4 py-1.5 text-xs text-right">
-                              <div className="relative inline-block w-28">
-                                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 font-medium">₹</span>
-                                <input
-                                  type="number"
-                                  value={rate === 0 ? '' : rate}
-                                  onChange={(e) => setMaterialRate(m.materialId, e.target.value)}
-                                  min="0"
-                                  step="0.01"
-                                  placeholder="0.00"
-                                  className="w-full pl-6 pr-2 py-1 text-right text-xs bg-white border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono"
-                                />
-                              </div>
-                            </td>
-                            <td className="px-4 py-1.5 text-xs text-right font-mono font-semibold text-slate-700">
-                              {amount > 0 ? `₹${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : <span className="text-slate-300">—</span>}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                            Total
+                          </td>
+                          <td className="px-4 py-2.5 text-right text-xs font-mono font-bold text-slate-900 border-r border-slate-200">
+                            {liveTotals.totalInputKg.toLocaleString()} Kg
+                          </td>
+                          <td className="px-4 py-2.5 border-r border-slate-200" />
+                          <td className="px-4 py-2.5 text-right text-xs font-mono font-bold text-slate-900">
+                            ₹{liveTotals.totalMaterialCost.toLocaleString()}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                )}
+              </section>
+
+              {/* Live Cost Sheet Summary */}
+              <section className="rounded-2xl bg-[#0B0F17] text-white p-5 space-y-3">
+                <div className="flex items-center justify-between pb-2.5 border-b border-slate-800">
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                    Live Cost Sheet Summary
+                  </span>
+                  {!productionManager && (
+                    <span className="text-xs font-bold text-emerald-400">
+                      Selling Price: ₹{liveTotals.sellingPricePerKg.toFixed(2)}/Kg ({form.marginPercentage}%)
+                    </span>
+                  )}
                 </div>
-              </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
+                  <div>
+                    <span className="text-slate-400 block">Total Input</span>
+                    <span className="font-bold text-sm text-white">
+                      {liveTotals.totalInputKg.toLocaleString()} Kg
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Yield Efficiency</span>
+                    <span className="font-bold text-sm text-white">
+                      {liveTotals.efficiencyPercentage}%
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Total Material Cost</span>
+                    <span className="font-bold text-sm text-amber-400">
+                      ₹{liveTotals.totalMaterialCost.toLocaleString()}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Material Cost / Kg</span>
+                    <span className="font-bold text-sm text-slate-200">
+                      ₹{liveTotals.materialCostPerKg.toLocaleString()}/Kg
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Total Prod Cost</span>
+                    <span className="font-bold text-sm text-white">
+                      ₹{liveTotals.totalProductionCost.toLocaleString()}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Prod Cost / Kg</span>
+                    <span className="font-bold text-sm text-emerald-400">
+                      ₹{liveTotals.totalProductionCostPerKg.toLocaleString()}/Kg
+                    </span>
+                  </div>
+                  {canViewProfit && (() => {
+                    const hasSold =
+                      form.soldPricePerKg !== undefined && form.soldPricePerKg !== null;
+                    const totalSellCost = hasSold
+                      ? Number(form.goodIngotsKg || 0) * Number(form.soldPricePerKg)
+                      : null;
+                    const profitAmt =
+                      totalSellCost !== null
+                        ? totalSellCost - liveTotals.totalProductionCost
+                        : null;
+                    return (
+                      <>
+                        <div>
+                          <span className="text-slate-400 block">Total Selling Cost</span>
+                          <span className="font-bold text-sm text-purple-300">
+                            {totalSellCost !== null
+                              ? `₹${totalSellCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                              : '—'}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-slate-400 block">Profit Amount</span>
+                          <span
+                            className={`font-bold text-sm ${
+                              profitAmt === null
+                                ? 'text-slate-400'
+                                : profitAmt >= 0
+                                  ? 'text-emerald-400'
+                                  : 'text-rose-400'
+                            }`}
+                          >
+                            {profitAmt !== null
+                              ? `₹${profitAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                              : '—'}
+                          </span>
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+              </section>
             </div>
           </div>
         )}
       </DialogContent>
 
-      {/* Footer */}
-      <DialogActions className="border-t border-slate-100 py-3 px-6 gap-2 bg-slate-50/50">
-        <Button onClick={onClose} variant="outlined" className="text-slate-600 border-slate-300 hover:bg-slate-100 rounded-lg px-4" disabled={saving}>
+      {/* Sticky White Footer */}
+      <div className="bg-white border-t border-slate-200 px-6 py-3.5 flex items-center justify-end gap-2.5 flex-shrink-0">
+        <Button variant="outlined" onClick={onClose} disabled={saving}>
           Cancel
         </Button>
         <Button
@@ -681,18 +856,19 @@ const CostEntryDialog = ({ open, onClose, onSave, editEntry, productionManager, 
           variant="contained"
           disabled={saving || !form.heatNo || isFormLoading}
           sx={{ backgroundColor: '#0B0F17', '&:hover': { backgroundColor: '#1E293B' } }}
-          className="text-white rounded-lg px-6 font-semibold"
         >
           {saving ? (
             <div className="flex items-center gap-1.5">
-              <CircularProgress size={16} className="text-white" />
+              <CircularProgress size={16} color="inherit" />
               <span>Saving...</span>
             </div>
+          ) : editEntry ? (
+            'Update Entry'
           ) : (
-            editEntry ? 'Update Entry' : 'Add Cost Entry'
+            'Add Cost Entry'
           )}
         </Button>
-      </DialogActions>
+      </div>
     </Dialog>
   );
 };

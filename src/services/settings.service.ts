@@ -150,3 +150,138 @@ export const setNotificationDeleteLock = async (locked: boolean): Promise<void> 
     { merge: true },
   );
 };
+
+/* ========================================================================== */
+/* PER-MODULE ACCESS LOCK SETTINGS                                            */
+/* ========================================================================== */
+
+const ACCESS_LOCK_DOC = doc(db, 'settings', 'access_lock_settings');
+
+export interface ModuleLockState {
+  lockEdit: boolean;
+  lockDelete: boolean;
+}
+
+export interface AccessLockSettings {
+  locks: Record<string, ModuleLockState>;
+  passwordHash?: string;
+  recoveryPassword?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+  updatedByName?: string;
+}
+
+export const subscribeAccessLockSettings = (
+  onUpdate: (settings: AccessLockSettings) => void
+) => {
+  return onSnapshot(
+    ACCESS_LOCK_DOC,
+    (snap) => {
+      if (!snap.exists()) {
+        onUpdate({ locks: {} });
+        return;
+      }
+      const data = snap.data() || {};
+      const locks: Record<string, ModuleLockState> = {};
+      if (data.locks && typeof data.locks === 'object') {
+        Object.entries(data.locks).forEach(([key, val]: [string, any]) => {
+          if (val && typeof val === 'object') {
+            locks[key] = {
+              lockEdit: Boolean(val.lockEdit),
+              lockDelete: Boolean(val.lockDelete),
+            };
+          }
+        });
+      }
+      onUpdate({
+        locks,
+        passwordHash: typeof data.passwordHash === 'string' ? data.passwordHash : undefined,
+        recoveryPassword:
+          typeof data.recoveryPassword === 'string' ? data.recoveryPassword : undefined,
+        updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : undefined,
+        updatedBy: typeof data.updatedBy === 'string' ? data.updatedBy : undefined,
+        updatedByName: typeof data.updatedByName === 'string' ? data.updatedByName : undefined,
+      });
+    },
+    (err) => {
+      console.error('Access lock settings subscription error:', err);
+    }
+  );
+};
+
+export const setInitialAccessLockPassword = async (
+  newPassword: string,
+  recoveryPassword: string,
+  uid?: string,
+  userName?: string
+): Promise<void> => {
+  const passwordHash = await hashPassword(newPassword);
+  await setDoc(
+    ACCESS_LOCK_DOC,
+    {
+      passwordHash,
+      recoveryPassword: recoveryPassword.trim() || 'admin',
+      updatedAt: new Date().toISOString(),
+      updatedBy: uid || '',
+      updatedByName: userName || '',
+    },
+    { merge: true }
+  );
+};
+
+export const verifyAccessLockPassword = async (password: string): Promise<boolean> => {
+  const snap = await getDoc(ACCESS_LOCK_DOC);
+  if (!snap.exists()) return false;
+  const data = snap.data();
+  if (!data?.passwordHash) return false;
+  const inputHash = await hashPassword(password);
+  return data.passwordHash === inputHash;
+};
+
+export const resetAccessLockPassword = async (
+  recoveryOrCurrent: string,
+  newPassword: string,
+  uid?: string,
+  userName?: string
+): Promise<void> => {
+  const snap = await getDoc(ACCESS_LOCK_DOC);
+  const data = snap.exists() ? snap.data() : {};
+  const inputHash = await hashPassword(recoveryOrCurrent);
+  const storedRecovery = (data?.recoveryPassword as string) || 'admin';
+  const matchesCurrent = Boolean(data?.passwordHash && data.passwordHash === inputHash);
+  const matchesRecovery = recoveryOrCurrent === storedRecovery;
+
+  if (!matchesCurrent && !matchesRecovery) {
+    throw new Error('Recovery / current password is incorrect.');
+  }
+
+  const nextHash = await hashPassword(newPassword);
+  await setDoc(
+    ACCESS_LOCK_DOC,
+    {
+      passwordHash: nextHash,
+      recoveryPassword: storedRecovery,
+      updatedAt: new Date().toISOString(),
+      updatedBy: uid || '',
+      updatedByName: userName || '',
+    },
+    { merge: true }
+  );
+};
+
+export const saveAccessLockModules = async (
+  locks: Record<string, ModuleLockState>,
+  uid?: string,
+  userName?: string
+): Promise<void> => {
+  await setDoc(
+    ACCESS_LOCK_DOC,
+    {
+      locks,
+      updatedAt: new Date().toISOString(),
+      updatedBy: uid || '',
+      updatedByName: userName || '',
+    },
+    { merge: true }
+  );
+};

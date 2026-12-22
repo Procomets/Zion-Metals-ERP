@@ -12,19 +12,17 @@ interface ChartCardProps {
 }
 
 const ChartCard = ({
-  title, subtitle, loading, empty, height = 280, children, accentColor = '#0B0F17', badge,
+  title, subtitle, loading, empty, height = 280, children, badge,
 }: ChartCardProps) => (
   <Card className="pdf-printable-card" sx={{
-    borderRadius: 1.5,
-    boxShadow: '0 1px 8px rgba(0,0,0,0.07)',
+    borderRadius: '16px',
+    boxShadow: '0 1px 2px rgba(15,23,42,0.03)',
     border: '1px solid #e2e8f0',
     height: '100%',
     display: 'flex',
     flexDirection: 'column',
     overflow: 'hidden',
   }}>
-    {/* Top accent bar */}
-    <Box sx={{ height: 3, background: accentColor, flexShrink: 0 }} />
     <CardContent sx={{ flex: 1, display: 'flex', flexDirection: 'column', p: 2.5, '&:last-child': { pb: 2.5 } }}>
       {/* Header */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1.5 }}>

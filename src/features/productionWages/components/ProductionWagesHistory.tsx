@@ -143,14 +143,13 @@ const ProductionWagesHistory: React.FC<ProductionWagesHistoryProps> = ({ onViewR
                       <TableCell>{record.createdBy}</TableCell>
                       <TableCell>{formatDateStr(record.createdAt)}</TableCell>
                       <TableCell align="right">
-                        <Button
-                          variant="outlined"
-                          size="small"
-                          startIcon={<Eye size={16} />}
+                        <button
+                          type="button"
                           onClick={() => onViewRecord(record)}
+                          className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
                         >
                           View
-                        </Button>
+                        </button>
                       </TableCell>
                     </TableRow>
                   );

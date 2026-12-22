@@ -12,6 +12,7 @@ import {
   BarChart3, TableIcon, Maximize2, Minimize2, Trash2,
 } from 'lucide-react';
 import { Timestamp } from 'firebase/firestore';
+import { useAuth } from '../../../context/AuthContext';
 
 import {
   fetchFinishedGoods,
@@ -503,37 +504,27 @@ const AlloybBubble = ({ name }: { name: string; color?: string }) => {
   );
 };
 
-// ─── KPI Card (Unified Blue tone) ─────────────────────────────────────────────
+// ─── KPI Card (Minimal No-Icon Style) ─────────────────────────────────────────
 interface KpiCardProps {
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
   label: string;
   value: string;
   sub?: string;
   loading?: boolean;
 }
 
-const KpiCard = ({ icon, label, value, sub, loading }: KpiCardProps) => (
-  <Card sx={{ borderRadius: 3, boxShadow: '0 1px 6px rgba(0,0,0,0.06)', border: '1px solid #e2e8f0', height: '100%' }}>
-    <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
-        <Box sx={{ p: 1.5, borderRadius: '10px', background: '#f1f5f9', color: THEME_BLUE, display: 'flex', flexShrink: 0 }}>
-          {icon}
-        </Box>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.8, mb: 0.5 }}>
-            {label}
-          </Typography>
-          {loading
-            ? <Skeleton width={80} height={28} />
-            : <Typography sx={{ fontSize: '1.35rem', fontWeight: 800, color: '#1e293b', lineHeight: 1.2 }}>{value}</Typography>
-          }
-          {sub && !loading && (
-            <Typography sx={{ fontSize: '0.7rem', color: '#64748b', mt: 0.25, fontWeight: 500 }}>{sub}</Typography>
-          )}
-        </Box>
-      </Box>
-    </CardContent>
-  </Card>
+const KpiCard = ({ label, value, sub, loading }: KpiCardProps) => (
+  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] h-full">
+    <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{label}</p>
+    {loading ? (
+      <Skeleton width={80} height={32} className="mt-1" />
+    ) : (
+      <p className="text-2xl font-bold text-slate-900 mt-1 leading-tight">{value}</p>
+    )}
+    {sub && !loading && (
+      <p className="text-xs text-slate-400 mt-1">{sub}</p>
+    )}
+  </div>
 );
 
 // ─── Edit Dialog ──────────────────────────────────────────────────────────────
@@ -1073,7 +1064,8 @@ const FinishedGoodsPage = ({ readOnly = false }: FinishedGoodsPageProps) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const [tableMaximized, setTableMaximized] = useState(false);
-  const isAdmin = !readOnly;
+  const { canEditModule } = useAuth();
+  const isAdmin = !readOnly && canEditModule('finishedGoods');
 
   const [entries, setEntries] = useState<FinishedGoodEntry[]>([]);
   const [productionEntries, setProductionEntries] = useState<ProductionLedgerEntry[]>([]);
@@ -1414,7 +1406,7 @@ const FinishedGoodsPage = ({ readOnly = false }: FinishedGoodsPageProps) => {
   const bodyCell = 'px-3 py-2 border-b border-slate-50 text-xs text-slate-700 whitespace-nowrap';
 
   return (
-    <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: '100%' }}>
+    <Box sx={{ maxWidth: '100%' }}>
       <style>{`
         .fg-grid-table th,
         .fg-grid-table td {
@@ -2168,7 +2160,7 @@ const FinishedGoodsPage = ({ readOnly = false }: FinishedGoodsPageProps) => {
                   <SortTh label="Dispatched Wt" colKey="dispatchedWeightKg" className="text-right w-28 min-w-[112px] max-w-[112px]" />
                   <SortTh label="Remaining Wt" colKey="remainingWeightKg" className="text-right w-28 min-w-[112px] max-w-[112px]" />
                   <th className="px-3 py-2 border-b border-slate-200 w-36 min-w-[144px] max-w-[144px]">Status</th>
-                  {isAdmin && <th className="px-3 py-2 border-b border-slate-200 text-center w-20 min-w-[80px] max-w-[80px] sticky right-0 z-30 bg-slate-100">Actions</th>}
+                  {isAdmin && <th className="px-3 py-2 border-b border-slate-200 text-center w-24 min-w-[96px] max-w-[96px] sticky right-0 z-30 bg-slate-100">Actions</th>}
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-slate-100 text-xs">
@@ -2240,12 +2232,14 @@ const FinishedGoodsPage = ({ readOnly = false }: FinishedGoodsPageProps) => {
                           <td className={`${bodyCell} text-right font-mono font-bold w-28 min-w-[112px] max-w-[112px]`}>{fmtKg(row.remainingWeightKg)}</td>
                           <td className={`${bodyCell} w-36 min-w-[144px] max-w-[144px]`}><StatusBadge status={row.status} /></td>
                           {isAdmin && (
-                            <td className={`${bodyCell} text-center sticky right-0 w-20 min-w-[80px] max-w-[80px] ${rowBg} group-hover:bg-slate-50`}>
-                              <Tooltip title="Edit">
-                                <IconButton size="small" onClick={() => setEditTarget(row)} sx={{ color: '#475569', p: 0.5, '&:hover': { background: '#f1f5f9', color: THEME_BLUE } }}>
-                                  <Edit size={13} />
-                                </IconButton>
-                              </Tooltip>
+                            <td className={`${bodyCell} text-center sticky right-0 w-24 min-w-[96px] max-w-[96px] ${rowBg} group-hover:bg-slate-50`}>
+                              <button
+                                type="button"
+                                onClick={() => setEditTarget(row)}
+                                className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                              >
+                                Edit
+                              </button>
                             </td>
                           )}
                         </tr>

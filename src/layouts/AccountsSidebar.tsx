@@ -9,6 +9,7 @@ import {
   UserCheck,
   ShoppingBag,
   ReceiptText,
+  ClipboardList,
 } from 'lucide-react';
 import { SidebarShell, type SidebarSection } from './SidebarShell';
 
@@ -27,6 +28,7 @@ const ACCOUNTS_SECTIONS: SidebarSection[] = [
       { text: 'Finished Goods', icon: <PackageCheck size={17} strokeWidth={1.6} />, path: '/accounts/finished-goods' },
       { text: 'Dispatch Management', icon: <Truck size={17} strokeWidth={1.6} />, path: '/accounts/dispatch' },
       { text: 'Warehouse', icon: <Warehouse size={17} strokeWidth={1.6} />, path: '/accounts/warehouse' },
+      { text: 'Inward Receipts', icon: <ClipboardList size={17} strokeWidth={1.6} />, path: '/accounts/inward-receipts' },
     ],
   },
   {

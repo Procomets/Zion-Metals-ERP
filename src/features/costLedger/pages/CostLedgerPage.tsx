@@ -6,7 +6,7 @@ import {
   FormControl, InputLabel, TextField, useTheme, useMediaQuery
 } from '@mui/material';
 import {
-  Search, Plus, Edit, Trash2, RefreshCw,
+  Search, Plus, Trash2, RefreshCw,
   ArrowUpDown, ChevronLeft, ChevronRight, X, Maximize2, Minimize2
 } from 'lucide-react';
 import { Timestamp } from 'firebase/firestore';
@@ -57,8 +57,11 @@ const CostLedgerPage = ({ productionManager = false }: Props) => {
   const [tableMaximized, setTableMaximized] = useState(false);
   const { getByModule, loading: materialsLoading } = useMaterials();
   const costMaterials = getByModule('costLedger');
-  const { profile } = useAuth();
-  const isAdmin = profile?.role?.toLowerCase() === 'admin';
+  const { canViewModule, canEditModule, canDeleteModule } = useAuth();
+  const canEdit = canEditModule('costLedger');
+  const canDelete = !productionManager && canDeleteModule('costLedger');
+  const canViewProfit = !productionManager && canViewModule('costLedgerProfit');
+  const canEditProfit = !productionManager && canEditModule('costLedgerProfit');
 
   // Database state
   const [entries, setEntries] = useState<CostLedgerEntry[]>([]);
@@ -238,6 +241,9 @@ const CostLedgerPage = ({ productionManager = false }: Props) => {
       averageProductionCostPerKg: 0,
       averageSellingPricePerKg: 0,
       averageSoldPricePerKg: 0,
+      totalSellingCostSum: 0,
+      totalProfitAmountSum: 0,
+      hasSoldEntries: false,
     };
 
     let effCount = 0;
@@ -287,8 +293,13 @@ const CostLedgerPage = ({ productionManager = false }: Props) => {
         result.averageSellingPricePerKg += row.sellingPricePerKg;
         sellPriceCount++;
       }
-      if (row.soldPricePerKg !== undefined) {
+      if (row.soldPricePerKg !== undefined && row.soldPricePerKg !== null) {
         result.averageSoldPricePerKg += row.soldPricePerKg;
+        const rowSellingCost = (row.goodIngotsKg || 0) * row.soldPricePerKg;
+        const rowProfit = rowSellingCost - (row.totalProductionCost || 0);
+        result.totalSellingCostSum += rowSellingCost;
+        result.totalProfitAmountSum += rowProfit;
+        result.hasSoldEntries = true;
         soldPriceCount++;
       }
     });
@@ -349,20 +360,25 @@ const CostLedgerPage = ({ productionManager = false }: Props) => {
     }
   };
 
-  // Admin: save sold price for a row
+  // Authorized user: save sold cost per kg for a row (blank clears it)
   const handleSaveSoldPrice = async () => {
-    if (!editSoldPrice) return;
-    const val = parseFloat(editSoldPrice.value);
-    if (isNaN(val) || val < 0) return;
+    if (!editSoldPrice || !canEditProfit) return;
+    const raw = editSoldPrice.value.trim();
+    const val: number | null = raw === '' ? null : parseFloat(raw);
+    if (val !== null && (isNaN(val) || val < 0)) return;
     setSavingSoldPrice(true);
     try {
       await updateSoldPricePerKg(editSoldPrice.id, val);
       setEntries((prev) =>
-        prev.map((e) => e.id === editSoldPrice.id ? { ...e, soldPricePerKg: val } : e)
+        prev.map((e) =>
+          e.id === editSoldPrice.id
+            ? { ...e, soldPricePerKg: val === null ? undefined : val }
+            : e
+        )
       );
       setEditSoldPrice(null);
     } catch (err) {
-      console.error('Failed to save sold price', err);
+      console.error('Failed to save sold cost', err);
     } finally {
       setSavingSoldPrice(false);
     }
@@ -408,8 +424,12 @@ const CostLedgerPage = ({ productionManager = false }: Props) => {
         { header: 'Selling Margin %', key: 'margin', width: 15 },
         { header: 'Selling Price/Kg (₹)', key: 'sellingPrice', width: 20 }
       );
-      if (isAdmin) {
-        columns.push({ header: 'Sold Price/Kg (₹)', key: 'soldPrice', width: 20 });
+      if (canViewProfit) {
+        columns.push(
+          { header: 'Sold Cost/Kg (₹)', key: 'soldPrice', width: 20 },
+          { header: 'Total Selling Cost (₹)', key: 'totalSellingCost', width: 22 },
+          { header: 'Profit Amount (₹)', key: 'profitAmount', width: 20 },
+        );
       }
     }
 
@@ -460,8 +480,16 @@ const CostLedgerPage = ({ productionManager = false }: Props) => {
       if (!productionManager) {
         rowData.margin = row.marginPercentage || 0;
         rowData.sellingPrice = row.sellingPricePerKg || 0;
-        if (isAdmin) {
-          rowData.soldPrice = row.soldPricePerKg !== undefined ? row.soldPricePerKg : '';
+        if (canViewProfit) {
+          const hasSold = row.soldPricePerKg !== undefined && row.soldPricePerKg !== null;
+          const totalSellingCost = hasSold ? (row.goodIngotsKg || 0) * (row.soldPricePerKg || 0) : '';
+          const profitAmount =
+            hasSold && typeof totalSellingCost === 'number'
+              ? totalSellingCost - (row.totalProductionCost || 0)
+              : '';
+          rowData.soldPrice = hasSold ? row.soldPricePerKg : '';
+          rowData.totalSellingCost = totalSellingCost;
+          rowData.profitAmount = profitAmount;
         }
       }
 
@@ -492,8 +520,10 @@ const CostLedgerPage = ({ productionManager = false }: Props) => {
     if (!productionManager) {
       totalRowData.margin = '';
       totalRowData.sellingPrice = totals.averageSellingPricePerKg;
-      if (isAdmin) {
-        totalRowData.soldPrice = totals.averageSoldPricePerKg;
+      if (canViewProfit) {
+        totalRowData.soldPrice = totals.hasSoldEntries ? totals.averageSoldPricePerKg : '';
+        totalRowData.totalSellingCost = totals.hasSoldEntries ? totals.totalSellingCostSum : '';
+        totalRowData.profitAmount = totals.hasSoldEntries ? totals.totalProfitAmountSum : '';
       }
     }
 
@@ -567,15 +597,17 @@ const CostLedgerPage = ({ productionManager = false }: Props) => {
           >
             Export Excel
           </ExportExcelButton>
-          <Button
-            onClick={openAddEntry}
-            variant="contained"
-            startIcon={<Plus size={16} />}
-            sx={{ backgroundColor: '#0B0F17', '&:hover': { backgroundColor: '#1E293B' }, borderRadius: '10px', textTransform: 'none', fontWeight: 600 }}
-            className="text-white px-5 h-10 text-xs w-full sm:w-auto"
-          >
-            Add Cost Entry
-          </Button>
+          {canEdit && (
+            <Button
+              onClick={openAddEntry}
+              variant="contained"
+              startIcon={<Plus size={16} />}
+              sx={{ backgroundColor: '#0B0F17', '&:hover': { backgroundColor: '#1E293B' }, borderRadius: '10px', textTransform: 'none', fontWeight: 600 }}
+              className="text-white px-5 h-10 text-xs w-full sm:w-auto"
+            >
+              Add Cost Entry
+            </Button>
+          )}
         </div>
       </Box>
 
@@ -800,7 +832,7 @@ const CostLedgerPage = ({ productionManager = false }: Props) => {
                 <th colSpan={3} className="px-4 py-1.5 text-center border-b border-r border-slate-200 bg-emerald-50 text-emerald-950 font-extrabold">
                   Production Section
                 </th>
-                <th colSpan={productionManager ? 5 : (isAdmin ? 8 : 7)} className="px-4 py-1.5 text-center border-b border-r border-slate-200 bg-amber-50 text-amber-950 font-extrabold">
+                <th colSpan={productionManager ? 5 : (canViewProfit ? 10 : 7)} className="px-4 py-1.5 text-center border-b border-r border-slate-200 bg-amber-50 text-amber-950 font-extrabold">
                   Cost Analysis Section
                 </th>
                 <th className="px-4 py-2 text-center border-b border-slate-200 bg-slate-100 z-30 w-24"></th>
@@ -869,20 +901,27 @@ const CostLedgerPage = ({ productionManager = false }: Props) => {
                 {!productionManager && (
                   <>
                     <th className="px-4 py-2 border-b border-slate-200 bg-amber-50/30 text-right w-20">Margin %</th>
-                    <th className={`px-4 py-2 border-b border-slate-200 bg-amber-50/30 text-right w-28 ${isAdmin ? '' : 'border-r'}`}>Sell Price/Kg</th>
+                    <th className={`px-4 py-2 border-b border-slate-200 bg-amber-50/30 text-right w-28 ${canViewProfit ? '' : 'border-r'}`}>Sell Price/Kg</th>
                   </>
                 )}
-                {!productionManager && isAdmin && (
-                  <th className="px-4 py-2 border-b border-r border-slate-200 bg-purple-50/50 text-right w-32 text-purple-800">
-                    <span className="flex items-center justify-end gap-1">
-                      Sold Price/Kg
-                      <span className="text-[8px] bg-purple-200 text-purple-800 px-1 rounded font-bold">ADMIN</span>
-                    </span>
-                  </th>
+                {canViewProfit && (
+                  <>
+                    <th className="px-4 py-2 border-b border-slate-200 bg-purple-50/50 text-right w-36 text-purple-800">
+                      <span className="flex items-center justify-end gap-1">
+                        Sold Cost/Kg
+                      </span>
+                    </th>
+                    <th className="px-4 py-2 border-b border-slate-200 bg-purple-50/50 text-right w-36 text-purple-800">
+                      Total Selling Cost
+                    </th>
+                    <th className="px-4 py-2 border-b border-r border-slate-200 bg-purple-50/50 text-right w-32 text-purple-800">
+                      Profit Amount
+                    </th>
+                  </>
                 )}
 
                 {/* Actions (Edit / Delete) */}
-                <th className="px-4 py-2 border-b border-slate-200 text-center w-24 sticky right-0 bg-slate-100 shadow-[left_2px_0_4px_rgba(0,0,0,0.05)]">Actions</th>
+                <th className="px-3 py-2 border-b border-slate-200 text-center min-w-[128px] sticky right-0 bg-slate-100 shadow-[left_2px_0_4px_rgba(0,0,0,0.05)]">Actions</th>
               </tr>
             </thead>
 
@@ -904,7 +943,7 @@ const CostLedgerPage = ({ productionManager = false }: Props) => {
               ) : filteredData.length === 0 ? (
                 // Empty state
                 <tr>
-                  <td colSpan={5 + (costMaterials.length * 3) + 3 + 6 + 1} className="px-4 py-12 text-center text-slate-400 font-medium bg-slate-50">
+                  <td colSpan={5 + (costMaterials.length * 3) + 3 + (productionManager ? 5 : canViewProfit ? 10 : 7) + 1} className="px-4 py-12 text-center text-slate-400 font-medium bg-slate-50">
                     {searchHeat || alloyFilter || employeeFilter || startDate || endDate
                       ? "No records match the active search filters."
                       : "No cost entries recorded yet. Click 'Add Cost Entry' to get started."}
@@ -990,84 +1029,127 @@ const CostLedgerPage = ({ productionManager = false }: Props) => {
                       {!productionManager && (
                         <>
                           <td className="px-4 py-2 bg-amber-50/5 font-mono text-right font-semibold text-slate-600">{row.marginPercentage}%</td>
-                          <td className={`px-4 py-2 bg-amber-50/5 font-mono text-right font-black text-emerald-800 ${isAdmin ? '' : 'border-r border-slate-200'}`}>
+                          <td className={`px-4 py-2 bg-amber-50/5 font-mono text-right font-black text-emerald-800 ${canViewProfit ? '' : 'border-r border-slate-200'}`}>
                             {fmtMoney(row.sellingPricePerKg)}
                           </td>
                         </>
                       )}
 
-                      {/* Admin-only: Sold Price per Kg inline edit */}
-                      {!productionManager && isAdmin && (
-                        <td className="px-3 py-1.5 bg-purple-50/20 border-r border-slate-200 text-right w-32">
-                          {editSoldPrice?.id === row.id ? (
-                            <div className="flex items-center justify-end gap-1">
-                              <span className="text-[10px] text-slate-400 font-semibold">₹</span>
-                              <input
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                autoFocus
-                                value={editSoldPrice.value}
-                                onChange={(e) => setEditSoldPrice({ id: row.id, value: e.target.value })}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') handleSaveSoldPrice();
-                                  if (e.key === 'Escape') setEditSoldPrice(null);
-                                }}
-                                className="w-20 px-1.5 py-0.5 text-right text-xs bg-white border border-purple-400 rounded focus:outline-none focus:ring-1 focus:ring-purple-500 font-mono"
-                              />
-                              <button
-                                onClick={handleSaveSoldPrice}
-                                disabled={savingSoldPrice}
-                                className="text-emerald-600 hover:text-emerald-800 p-0.5"
-                                title="Save"
-                              >
-                                {savingSoldPrice ? <span className="text-[9px]">...</span> : '✓'}
-                              </button>
-                              <button
-                                onClick={() => setEditSoldPrice(null)}
-                                className="text-slate-400 hover:text-slate-600 p-0.5"
-                                title="Cancel"
-                              >
-                                ✕
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="flex items-center justify-end gap-1.5 group/sold">
-                              <span className="font-mono font-bold text-purple-800">
-                                {row.soldPricePerKg !== undefined ? fmtMoney(row.soldPricePerKg) : <span className="text-slate-300 font-normal">—</span>}
-                              </span>
-                              <Tooltip title="Set Sold Price per Kg (Admin)">
-                                <button
-                                  onClick={() => setEditSoldPrice({ id: row.id, value: row.soldPricePerKg !== undefined ? String(row.soldPricePerKg) : '' })}
-                                  className="opacity-0 group-hover/sold:opacity-100 transition-opacity text-purple-400 hover:text-purple-700 p-0.5"
-                                >
-                                  <Edit size={11} />
-                                </button>
-                              </Tooltip>
-                            </div>
-                          )}
-                        </td>
-                      )}
+                      {/* Authorized-only: Sold Cost/Kg, Total Selling Cost, Profit Amount */}
+                      {canViewProfit && (() => {
+                        const hasSold = row.soldPricePerKg !== undefined && row.soldPricePerKg !== null;
+                        const totalSellingCost = hasSold ? (row.goodIngotsKg || 0) * (row.soldPricePerKg || 0) : null;
+                        const profitAmount = totalSellingCost !== null ? totalSellingCost - (row.totalProductionCost || 0) : null;
+
+                        return (
+                          <>
+                            <td className="px-3 py-1.5 bg-purple-50/20 text-right w-36">
+                              {editSoldPrice?.id === row.id ? (
+                                <div className="flex items-center justify-end gap-1">
+                                  <span className="text-[10px] text-slate-400 font-semibold">₹</span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    autoFocus
+                                    placeholder="Blank"
+                                    value={editSoldPrice.value}
+                                    onChange={(e) => setEditSoldPrice({ id: row.id, value: e.target.value })}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        void handleSaveSoldPrice();
+                                      }
+                                      if (e.key === 'Escape') setEditSoldPrice(null);
+                                    }}
+                                    className="w-20 px-1.5 py-0.5 text-right text-xs bg-white border border-purple-400 rounded focus:outline-none focus:ring-1 focus:ring-purple-500 font-mono"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleSaveSoldPrice()}
+                                    disabled={savingSoldPrice}
+                                    className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+                                  >
+                                    {savingSoldPrice ? '...' : 'Save'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditSoldPrice(null)}
+                                    className="px-1.5 py-0.5 rounded text-[10px] font-semibold border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="flex items-center justify-end gap-1.5">
+                                  <span className="font-mono font-bold text-purple-800">
+                                    {hasSold ? fmtMoney(row.soldPricePerKg) : <span className="text-slate-300 font-normal">—</span>}
+                                  </span>
+                                  {canEditProfit && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setEditSoldPrice({
+                                          id: row.id,
+                                          value: hasSold ? String(row.soldPricePerKg) : '',
+                                        })
+                                      }
+                                      className="px-2 py-0.5 rounded-[6px] text-[10.5px] font-semibold border border-purple-200 bg-white text-purple-700 hover:bg-purple-50 cursor-pointer"
+                                    >
+                                      {hasSold ? 'Edit' : 'Set'}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </td>
+
+                            <td className="px-4 py-2 bg-purple-50/20 font-mono text-right font-bold text-slate-800 w-36">
+                              {totalSellingCost !== null ? fmtMoney(totalSellingCost) : <span className="text-slate-300 font-normal">—</span>}
+                            </td>
+
+                            <td
+                              className={`px-4 py-2 bg-purple-50/20 border-r border-slate-200 font-mono text-right font-bold w-32 ${
+                                profitAmount === null
+                                  ? 'text-slate-300 font-normal'
+                                  : profitAmount >= 0
+                                    ? 'text-emerald-700'
+                                    : 'text-rose-600'
+                              }`}
+                            >
+                              {profitAmount !== null ? fmtMoney(profitAmount) : '—'}
+                            </td>
+                          </>
+                        );
+                      })()}
 
                       {/* Actions */}
-                      <td className="px-4 py-2 text-center sticky right-0 bg-slate-50 border-l border-slate-200 flex items-center justify-center gap-1.5 shadow-[left_2px_0_4px_rgba(0,0,0,0.03)] h-[41px] min-h-[41px] w-24">
+                      <td className="px-3 py-2 text-center sticky right-0 bg-slate-50 border-l border-slate-200 flex items-center justify-center gap-1.5 shadow-[left_2px_0_4px_rgba(0,0,0,0.03)] h-[41px] min-h-[41px] min-w-[128px] whitespace-nowrap">
                         {isLocked && approvedHeats.has(row.heatNo) ? (
-                          <span className="bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.5 rounded text-[10px]">
+                          <span className="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded text-[10.5px]">
                             Locked
                           </span>
                         ) : (
                           <>
-                            <Tooltip title="Edit Cost Entry">
-                              <IconButton size="small" onClick={() => openEditEntry(row)} className="text-slate-600 hover:bg-slate-100 p-1">
-                                <Edit size={14} />
-                              </IconButton>
-                            </Tooltip>
-                            {!productionManager && (
-                              <Tooltip title="Delete Cost Entry">
-                                <IconButton size="small" onClick={() => setDeleteTarget(row)} className="text-red-500 hover:bg-red-50 p-1">
-                                  <Trash2 size={14} />
-                                </IconButton>
-                              </Tooltip>
+                            {canEdit && (
+                              <button
+                                type="button"
+                                onClick={() => openEditEntry(row)}
+                                className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 cursor-pointer"
+                              >
+                                Edit
+                              </button>
+                            )}
+                            {canDelete && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget(row)}
+                                className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              >
+                                Delete
+                              </button>
+                            )}
+                            {!canEdit && !canDelete && (
+                              <span className="text-[11px] text-slate-400">Locked</span>
                             )}
                           </>
                         )}
@@ -1111,11 +1193,17 @@ const CostLedgerPage = ({ productionManager = false }: Props) => {
                   {!productionManager && (
                     <>
                       <td className="px-4 py-2 font-mono text-right bg-amber-50/30"></td>
-                      <td className={`px-4 py-2 font-mono text-right bg-amber-50/30 font-bold text-emerald-800 ${isAdmin ? '' : 'border-r border-slate-200'}`}>{totals.averageSellingPricePerKg > 0 ? fmtMoney(totals.averageSellingPricePerKg) : <span className="text-slate-300">—</span>}</td>
+                      <td className={`px-4 py-2 font-mono text-right bg-amber-50/30 font-bold text-emerald-800 ${canViewProfit ? '' : 'border-r border-slate-200'}`}>{totals.averageSellingPricePerKg > 0 ? fmtMoney(totals.averageSellingPricePerKg) : <span className="text-slate-300">—</span>}</td>
                     </>
                   )}
-                  {!productionManager && isAdmin && (
-                    <td className="px-3 py-1.5 bg-purple-50/20 border-r border-slate-200 font-mono text-right font-bold text-purple-800">{totals.averageSoldPricePerKg > 0 ? fmtMoney(totals.averageSoldPricePerKg) : <span className="text-slate-300">—</span>}</td>
+                  {canViewProfit && (
+                    <>
+                      <td className="px-3 py-1.5 bg-purple-50/20 font-mono text-right font-bold text-purple-800">{totals.hasSoldEntries ? fmtMoney(totals.averageSoldPricePerKg) : <span className="text-slate-300">—</span>}</td>
+                      <td className="px-4 py-2 bg-purple-50/20 font-mono text-right font-bold text-slate-800">{totals.hasSoldEntries ? fmtMoney(totals.totalSellingCostSum) : <span className="text-slate-300">—</span>}</td>
+                      <td className={`px-4 py-2 bg-purple-50/20 border-r border-slate-200 font-mono text-right font-bold ${totals.hasSoldEntries ? (totals.totalProfitAmountSum >= 0 ? 'text-emerald-700' : 'text-rose-600') : 'text-slate-300'}`}>
+                        {totals.hasSoldEntries ? fmtMoney(totals.totalProfitAmountSum) : '—'}
+                      </td>
+                    </>
                   )}
                   <td className="px-4 py-2 bg-slate-50 border-l border-slate-200 sticky right-0"></td>
                 </tr>

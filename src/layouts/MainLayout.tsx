@@ -44,7 +44,7 @@ const MainLayout = () => {
           p: { xs: 2, md: 3 },
           width: { xs: '100%', md: `calc(100% - ${drawerWidth}px)` },
           maxWidth: '100%',
-          overflowX: 'hidden',
+          overflowX: 'clip',
           mt: 8,
           transition: 'width 0.2s ease',
         }}

@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import {
   Box, Card, Typography, TextField, InputAdornment, Select, MenuItem, FormControl,
   InputLabel, Chip, IconButton, Button, Tooltip, Table, TableBody, TableCell,
@@ -9,7 +9,7 @@ import { useNavigate } from "react-router-dom";
 import { subscribeToProductionLedger } from "../services/productionManager.service";
 import type { ProductionManagerEntry } from "../types/productionManager.types";
 
-const BLUE = "#1565C0";
+const BLUE = "#0B0F17";
 
 const STATUS_CHIP: Record<string, { color: "warning" | "primary" | "success" | "error" | "default"; label: string }> = {
   Pending: { color: "warning", label: "Pending" },
@@ -135,11 +135,13 @@ const PMProductionLedgerPage = () => {
                           <Chip label={chipInfo.label} color={chipInfo.color} size="small" sx={{ fontSize: "0.68rem", height: 20, fontWeight: 700 }} />
                         </TableCell>
                         <TableCell onClick={(ev) => ev.stopPropagation()}>
-                          <Tooltip title="View Details">
-                            <IconButton size="small" sx={{ color: BLUE }} onClick={() => navigate(`/production/ledger/${row.id}`)}>
-                              <Eye size={14} />
-                            </IconButton>
-                          </Tooltip>
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/production/ledger/${row.id}`)}
+                            className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                          >
+                            View
+                          </button>
                         </TableCell>
                       </TableRow>
                     );

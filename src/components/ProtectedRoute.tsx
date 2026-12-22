@@ -15,7 +15,12 @@ export const ProtectedRoute = () => {
   // If user has granular module permissions configured, enforce module-by-module access
   if (profile?.modulePermissions) {
     const matchedModule = getModuleByPath(location.pathname);
-    if (matchedModule && !canViewModule(matchedModule.key)) {
+    const hasAccess = matchedModule
+      ? matchedModule.key === 'qualityControl'
+        ? canViewModule('qualityControl') || canViewModule('qualityApproval')
+        : canViewModule(matchedModule.key)
+      : true;
+    if (matchedModule && !hasAccess) {
       const fallback = getFirstAccessibleRoute();
       if (fallback !== location.pathname) {
         return <Navigate to={fallback} replace />;
@@ -43,6 +48,9 @@ export const ProtectedRoute = () => {
     }
     if (location.pathname === '/warehouse' || location.pathname.startsWith('/warehouse')) {
       return <Navigate to="/production/warehouse" replace />;
+    }
+    if (location.pathname === '/inward-receipts' || location.pathname.startsWith('/inward-receipts')) {
+      return <Navigate to="/production/inward-receipts" replace />;
     }
     if (location.pathname === '/dispatch' || location.pathname.startsWith('/dispatch')) {
       return <Navigate to="/production/dispatch" replace />;
@@ -95,9 +103,6 @@ export const ProductionProtectedRoute = () => {
 
   const role = (profile?.role || '').toLowerCase();
   if (role.includes('admin')) {
-    if (location.pathname === '/production/qc-notifications' || location.pathname.startsWith('/production/qc-notifications')) {
-      return <Navigate to="/qc-notifications" replace />;
-    }
     if (location.pathname === '/production/quality-control' || location.pathname.startsWith('/production/quality-control')) {
       return <Navigate to="/quality-control" replace />;
     }

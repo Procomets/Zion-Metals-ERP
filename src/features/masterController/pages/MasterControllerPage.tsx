@@ -38,13 +38,19 @@ import {
   deleteMaterial,
   seedDefaultMaterials,
 } from '../services/materialMaster.service';
+import { subscribeWarehouseStockMap } from '../../warehouse/services/warehouse.service';
 import MaterialDialog from '../components/MaterialDialog';
 import { Timestamp } from 'firebase/firestore';
+import { useAuth } from '../../../context/AuthContext';
 
 type SearchColumn = 'all' | 'materialId' | 'materialCode' | 'materialName';
 
 const MasterControllerPage = () => {
+  const { canEditModule, canDeleteModule } = useAuth();
+  const canEdit = canEditModule('masterController');
+  const canDelete = canDeleteModule('masterController');
   const [materials, setMaterials] = useState<MaterialMaster[]>([]);
+  const [warehouseStockMap, setWarehouseStockMap] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [tableMaximized, setTableMaximized] = useState(false);
 
@@ -76,12 +82,26 @@ const MasterControllerPage = () => {
   const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
-    const unsub = subscribeMaterials((data) => {
+    const unsubMaterials = subscribeMaterials((data) => {
       setMaterials(data);
       setLoading(false);
     });
-    return () => unsub();
+    const unsubStock = subscribeWarehouseStockMap((map) => {
+      setWarehouseStockMap(map);
+    });
+    return () => {
+      unsubMaterials();
+      unsubStock();
+    };
   }, []);
+
+  const getAvailableQty = (m: MaterialMaster): number => {
+    const normCode = (m.materialCode || '').trim().toUpperCase();
+    if (warehouseStockMap[m.id] !== undefined) return warehouseStockMap[m.id];
+    if (m.materialId && warehouseStockMap[m.materialId] !== undefined) return warehouseStockMap[m.materialId];
+    if (normCode && warehouseStockMap[normCode] !== undefined) return warehouseStockMap[normCode];
+    return Number(m.currentAvailableQty ?? 0);
+  };
 
   const filteredMaterials = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -120,6 +140,9 @@ const MasterControllerPage = () => {
       if (sortKey === 'updatedAt') {
         av = a.updatedAt instanceof Timestamp ? a.updatedAt.seconds : 0;
         bv = b.updatedAt instanceof Timestamp ? b.updatedAt.seconds : 0;
+      } else if (sortKey === 'currentAvailableQty') {
+        av = getAvailableQty(a);
+        bv = getAvailableQty(b);
       } else {
         av = (a as any)[sortKey];
         bv = (b as any)[sortKey];
@@ -135,7 +158,7 @@ const MasterControllerPage = () => {
       return 0;
     });
     return arr;
-  }, [filteredMaterials, sortKey, sortDir]);
+  }, [filteredMaterials, sortKey, sortDir, warehouseStockMap]);
 
   const totalPages = Math.ceil(sortedMaterials.length / pageSize) || 1;
   const paginatedMaterials = useMemo(() => {
@@ -221,7 +244,7 @@ const MasterControllerPage = () => {
     <div className="max-w-full">
       {/* ── Page Header ── */}
       <div className="mb-5">
-        <h1 className="text-[22px] font-bold text-slate-900 tracking-tight">Master Controller</h1>
+        <h1 className="text-[22px] font-bold text-slate-900 tracking-tight">Material Master</h1>
         <p className="text-[13px] text-slate-500 mt-0.5">
           Central configuration for all ERP raw materials and current available quantities
         </p>
@@ -297,17 +320,19 @@ const MasterControllerPage = () => {
               </Button>
             )}
 
-            <Button
-              variant="contained"
-              startIcon={<Plus size={15} />}
-              onClick={() => {
-                setEditMaterial(null);
-                setDialogOpen(true);
-              }}
-              sx={{ height: 40, px: 2.25, fontSize: '0.8rem' }}
-            >
-              Add Material
-            </Button>
+            {canEdit && (
+              <Button
+                variant="contained"
+                startIcon={<Plus size={15} />}
+                onClick={() => {
+                  setEditMaterial(null);
+                  setDialogOpen(true);
+                }}
+                sx={{ height: 40, px: 2.25, fontSize: '0.8rem' }}
+              >
+                Add Material
+              </Button>
+            )}
           </div>
         </div>
 
@@ -500,7 +525,7 @@ const MasterControllerPage = () => {
                 </tr>
               ) : (
                 paginatedMaterials.map((m) => {
-                  const avail = m.currentAvailableQty ?? 0;
+                  const avail = getAvailableQty(m);
                   const lowStock = avail < m.minimumStockKg;
 
                   return (
@@ -566,23 +591,33 @@ const MasterControllerPage = () => {
                       </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditMaterial(m);
-                              setDialogOpen(true);
-                            }}
-                            className="px-2.5 py-1 rounded-lg text-[11.5px] font-semibold bg-amber-50 text-amber-600 hover:bg-amber-100 transition-colors cursor-pointer"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteConfirm(m)}
-                            className="px-2.5 py-1 rounded-lg text-[11.5px] font-semibold bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer"
-                          >
-                            Delete
-                          </button>
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditMaterial({
+                                  ...m,
+                                  currentAvailableQty: getAvailableQty(m),
+                                });
+                                setDialogOpen(true);
+                              }}
+                              className="px-2.5 py-1 rounded-lg text-[11.5px] font-semibold bg-amber-50 text-amber-600 hover:bg-amber-100 transition-colors cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteConfirm(m)}
+                              className="px-2.5 py-1 rounded-lg text-[11.5px] font-semibold bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                          )}
+                          {!canEdit && !canDelete && (
+                            <span className="text-[11px] text-slate-400">Locked</span>
+                          )}
                         </div>
                       </td>
                     </tr>

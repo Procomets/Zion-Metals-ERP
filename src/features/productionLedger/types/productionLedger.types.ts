@@ -13,6 +13,7 @@ export interface ProductionMaterialEntry {
 export interface ProductionLedgerEntry {
   id: string;
   serialNo: number;
+  productionId?: string;
   heatNo: string;
   date: Timestamp;
   alloyType: string;
@@ -47,6 +48,7 @@ export interface ProductionLedgerEntry {
 
 // ─── Form data (used in dialog) ───────────────────────────────────────────────
 export interface ProductionLedgerFormData {
+  productionId: string;
   heatNo: string;
   date: string;           // ISO date string "YYYY-MM-DD"
   alloyType: string;
@@ -76,10 +78,65 @@ export const calcTotalInput = (materials: ProductionMaterialEntry[]): number =>
 export const calcEfficiency = (goodIngots: number, totalInput: number): number =>
   totalInput > 0 ? parseFloat(((goodIngots / totalInput) * 100).toFixed(2)) : 0;
 
+export const calcEfficiencyStatus = (
+  efficiency: number,
+  totalInput: number,
+  goodIngots: number,
+  expectedEfficiency = 90
+): string => {
+  if (totalInput <= 0 || goodIngots <= 0) return '';
+  const target = expectedEfficiency > 0 ? expectedEfficiency : 90;
+  if (efficiency >= target) return 'Good';
+  if (efficiency >= Math.max(0, target - 15)) return 'Normal';
+  return 'Poor';
+};
+
+export const getCurrentTime24 = (): string => {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+};
+
+export const format24To12Parts = (
+  time24: string
+): { time12: string; period: 'AM' | 'PM' } => {
+  const match = /^(\d{1,2}):(\d{2})$/.exec((time24 || '').trim());
+  if (!match) return { time12: time24 || '', period: 'AM' };
+  const h24 = parseInt(match[1], 10);
+  const mins = match[2];
+  const period: 'AM' | 'PM' = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return {
+    time12: `${String(h12).padStart(2, '0')}:${mins}`,
+    period,
+  };
+};
+
+export const parseTimeTo24 = (timeStr?: string, period?: 'AM' | 'PM'): string => {
+  const raw = (timeStr || '').trim();
+  const match = /^(\d{1,2}):(\d{2})$/.exec(raw);
+  if (!match) return '';
+  let hours = parseInt(match[1], 10);
+  const mins = match[2];
+  if (period === 'PM' && hours < 12) hours += 12;
+  if (period === 'AM' && hours === 12) hours = 0;
+  return `${String(hours).padStart(2, '0')}:${mins}`;
+};
+
+export const generateNextProductionId = (entries: ProductionLedgerEntry[]): string => {
+  const maxNum = entries.reduce((max, e) => {
+    const fromProdId = e.productionId ? parseInt(e.productionId.replace(/\D/g, ''), 10) : NaN;
+    const candidate = !isNaN(fromProdId) ? fromProdId : (e.serialNo || 0);
+    return Math.max(max, candidate);
+  }, 0);
+  return `PRD-${String(maxNum + 1).padStart(3, '0')}`;
+};
+
 // Build an empty form pre-populated with active materials from Master
 export const buildEmptyForm = (
-  activeMaterials: { id: string; materialCode: string; materialName: string; efficiencyPercentage: number }[]
+  activeMaterials: { id: string; materialCode: string; materialName: string; efficiencyPercentage: number }[],
+  nextProductionId = 'PRD-001'
 ): ProductionLedgerFormData => ({
+  productionId: nextProductionId,
   heatNo: '',
   date: new Date().toISOString().split('T')[0],
   alloyType: '',
@@ -92,8 +149,8 @@ export const buildEmptyForm = (
   remarks: '',
   furnaceNo: '',
   operatorName: '',
-  shiftStartTime: '',
-  shiftStartPeriod: 'AM',
+  shiftStartTime: getCurrentTime24(),
+  shiftStartPeriod: new Date().getHours() >= 12 ? 'PM' : 'AM',
   shiftEndTime: '',
   shiftEndPeriod: 'AM',
   expectedEfficiencyPercentage: 90,

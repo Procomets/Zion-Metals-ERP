@@ -38,6 +38,7 @@ import type { ProformaInvoice } from '../types/proformaInvoice.types';
 interface Props {
   invoices: ProformaInvoice[];
   loading: boolean;
+  canEdit?: boolean;
   canDelete: boolean; // false for accounts team
   onEdit: (invoice: ProformaInvoice) => void;
   onDelete: (invoice: ProformaInvoice) => void;
@@ -48,6 +49,7 @@ interface Props {
 export const ProformaInvoiceHistory: React.FC<Props> = ({
   invoices,
   loading,
+  canEdit = true,
   canDelete,
   onEdit,
   onDelete,
@@ -247,54 +249,41 @@ export const ProformaInvoiceHistory: React.FC<Props> = ({
                     </TableCell>
 
                     {/* Actions */}
-                    <TableCell align="center">
-                      <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
-                        {/* Preview PDF */}
-                        <Tooltip title="Preview PDF">
-                          <IconButton
-                            size="small"
-                            color="primary"
-                            onClick={() => onPreview(inv)}
-                          >
-                            <Eye size={17} />
-                          </IconButton>
-                        </Tooltip>
-
-                        {/* Download PDF */}
-                        <Tooltip title="Generate & Download PDF">
-                          <IconButton
-                            size="small"
-                            sx={{ color: '#d32f2f' }}
-                            onClick={() => onGeneratePdf(inv)}
-                          >
-                            <FileDown size={17} />
-                          </IconButton>
-                        </Tooltip>
-
-                        {/* Edit */}
-                        <Tooltip title="Edit Proforma Invoice">
-                          <IconButton
-                            size="small"
-                            color="info"
+                    <TableCell align="center" sx={{ whiteSpace: 'nowrap' }}>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onPreview(inv)}
+                          className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                          Preview
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onGeneratePdf(inv)}
+                          className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer"
+                        >
+                          PDF
+                        </button>
+                        {canEdit && (
+                          <button
+                            type="button"
                             onClick={() => onEdit(inv)}
+                            className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
                           >
-                            <Edit2 size={17} />
-                          </IconButton>
-                        </Tooltip>
-
-                        {/* Delete - Admin Only */}
-                        {canDelete && (
-                          <Tooltip title="Delete Proforma Invoice (Admin Only)">
-                            <IconButton
-                              size="small"
-                              color="error"
-                              onClick={() => setDeleteTarget(inv)}
-                            >
-                              <Trash2 size={17} />
-                            </IconButton>
-                          </Tooltip>
+                            Edit
+                          </button>
                         )}
-                      </Box>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(inv)}
+                            className="px-2.5 py-1 rounded-[7px] text-[11px] font-semibold border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}

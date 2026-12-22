@@ -19,13 +19,13 @@ import ExportCenterPage from '../features/exports/pages/ExportCenterPage';
 import UserManagementPage from '../features/users/pages/UserManagementPage';
 import MasterControllerPage from '../features/masterController/pages/MasterControllerPage';
 import WarehousePage from '../features/warehouse/pages/WarehousePage';
+import InwardReceiptsPage from '../features/warehouse/pages/InwardReceiptsPage';
 import FinishedGoodsPage from '../features/finishedGoods/pages/FinishedGoodsPage';
 import VendorMasterPage from '../features/vendorMaster/pages/VendorMasterPage';
 import AlloyMasterPage from '../features/alloyMaster/pages/AlloyMasterPage';
 import DispatchPage from '../features/dispatch/pages/DispatchPage';
 import ProductionManagerLayout from '../layouts/ProductionManagerLayout';
 import PMQualityControlPage from '../features/productionManager/pages/PMQualityControlPage';
-import PMQCNotificationsPage from '../features/productionManager/pages/PMQCNotificationsPage';
 import PMCostLedgerPage from '../features/productionManager/pages/PMCostLedgerPage';
 import MonthlyExpenseRegisterPage from '../features/expenseRegister/pages/MonthlyExpenseRegisterPage';
 import EmployeeMasterPage from '../features/employeeMaster/pages/EmployeeMasterPage';
@@ -34,6 +34,7 @@ import SalarySheetPage from '../features/salarySheet/pages/SalarySheetPage';
 import ProductionWagesPage from '../features/productionWages/pages/ProductionWagesPage';
 import PurchaseOrderPage from '../features/purchaseOrder/pages/PurchaseOrderPage';
 import ProformaInvoicePage from '../features/proformaInvoice/pages/ProformaInvoicePage';
+import GeneralSettingsPage from '../features/generalSettings/pages/GeneralSettingsPage';
 
 export const router = createBrowserRouter([
   {
@@ -75,10 +76,6 @@ export const router = createBrowserRouter([
             element: <ProductionLedgerPage />,
           },
           {
-            path: 'qc-notifications',
-            element: <PMQCNotificationsPage />,
-          },
-          {
             path: 'quality-control',
             element: <PMQualityControlPage />,
           },
@@ -95,12 +92,20 @@ export const router = createBrowserRouter([
             element: <UserManagementPage />,
           },
           {
+            path: 'general-settings',
+            element: <GeneralSettingsPage />,
+          },
+          {
             path: 'master-controller',
             element: <MasterControllerPage />,
           },
           {
             path: 'warehouse',
             element: <WarehousePage />,
+          },
+          {
+            path: 'inward-receipts',
+            element: <InwardReceiptsPage />,
           },
           {
             path: 'finished-goods',
@@ -202,6 +207,10 @@ export const router = createBrowserRouter([
             element: <WarehousePage productionManager />,
           },
           {
+            path: 'accounts/inward-receipts',
+            element: <InwardReceiptsPage />,
+          },
+          {
             path: 'accounts/expense-register',
             element: <MonthlyExpenseRegisterPage accountsMode />,
           },
@@ -241,12 +250,12 @@ export const router = createBrowserRouter([
             element: <WarehousePage productionManager />,
           },
           {
-            path: 'production/dispatch',
-            element: <DispatchPage />,
+            path: 'production/inward-receipts',
+            element: <InwardReceiptsPage productionManager />,
           },
           {
-            path: 'production/qc-notifications',
-            element: <PMQCNotificationsPage />,
+            path: 'production/dispatch',
+            element: <DispatchPage />,
           },
           {
             path: 'production/quality-control',

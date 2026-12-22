@@ -13,9 +13,6 @@ import {
 import {
   History,
   FilePlus,
-  Coins,
-  FileCheck,
-  Building,
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import type {
@@ -40,8 +37,9 @@ interface Props {
 }
 
 export const ProformaInvoicePage: React.FC<Props> = ({ accountsMode = false }) => {
-  const { user, profile } = useAuth();
-  const [activeTab, setActiveTab] = useState<number>(0);
+  const { user, profile, canEditModule, canDeleteModule } = useAuth();
+  const canEdit = canEditModule('proformaInvoice');
+  const [activeTab, setActiveTab] = useState<number>(() => (canEditModule('proformaInvoice') ? 0 : 1));
   const [invoices, setInvoices] = useState<ProformaInvoice[]>([]);
   const [loadingInvoices, setLoadingInvoices] = useState<boolean>(true);
   const [editingInvoice, setEditingInvoice] = useState<ProformaInvoice | null>(null);
@@ -62,7 +60,7 @@ export const ProformaInvoicePage: React.FC<Props> = ({ accountsMode = false }) =
   // Role permissions: accounts team cannot delete
   const userRole = (profile?.role || '').toLowerCase();
   const isAccounts = accountsMode || userRole.includes('accounts');
-  const canDelete = !isAccounts;
+  const canDelete = !isAccounts && canDeleteModule('proformaInvoice');
 
   // Real-time Firestore subscription
   useEffect(() => {
@@ -219,81 +217,35 @@ export const ProformaInvoicePage: React.FC<Props> = ({ accountsMode = false }) =
       {/* Metric Cards */}
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid size={{ xs: 12, sm: 4 }}>
-          <Card sx={{ borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px rgba(15,23,42,0.03)' }}>
-            <CardContent sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 2 }}>
-              <Box
-                sx={{
-                  p: 1.5,
-                  borderRadius: '10px',
-                  bgcolor: '#f1f5f9',
-                  color: '#0f172a',
-                  display: 'flex',
-                }}
-              >
-                <FileCheck size={24} />
-              </Box>
-              <Box>
-                <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
-                  Total Generated Invoices
-                </Typography>
-                <Typography variant="h6" sx={{ fontWeight: 800, color: '#0f172a' }}>
-                  {totalInvoices}
-                </Typography>
-              </Box>
-            </CardContent>
-          </Card>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              Total Generated Invoices
+            </p>
+            <p className="text-2xl font-bold text-slate-900 mt-1">{totalInvoices}</p>
+            <p className="text-xs text-slate-400 mt-1">All recorded invoices</p>
+          </div>
         </Grid>
 
         <Grid size={{ xs: 12, sm: 4 }}>
-          <Card sx={{ borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px rgba(15,23,42,0.03)' }}>
-            <CardContent sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 2 }}>
-              <Box
-                sx={{
-                  p: 1.5,
-                  borderRadius: '10px',
-                  bgcolor: '#f0fdf4',
-                  color: '#15803d',
-                  display: 'flex',
-                }}
-              >
-                <Coins size={24} />
-              </Box>
-              <Box>
-                <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
-                  Total Invoiced Value
-                </Typography>
-                <Typography variant="h6" sx={{ fontWeight: 800, color: '#0f172a' }}>
-                  ₹ {totalValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                </Typography>
-              </Box>
-            </CardContent>
-          </Card>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              Total Invoiced Value
+            </p>
+            <p className="text-2xl font-bold text-emerald-700 mt-1">
+              ₹ {totalValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+            </p>
+            <p className="text-xs text-slate-400 mt-1">Cumulative billed amount</p>
+          </div>
         </Grid>
 
         <Grid size={{ xs: 12, sm: 4 }}>
-          <Card sx={{ borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px rgba(15,23,42,0.03)' }}>
-            <CardContent sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 2 }}>
-              <Box
-                sx={{
-                  p: 1.5,
-                  borderRadius: '10px',
-                  bgcolor: '#f1f5f9',
-                  color: '#0f172a',
-                  display: 'flex',
-                }}
-              >
-                <Building size={24} />
-              </Box>
-              <Box>
-                <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
-                  Active Billed Clients
-                </Typography>
-                <Typography variant="h6" sx={{ fontWeight: 800, color: '#0f172a' }}>
-                  {uniqueClients}
-                </Typography>
-              </Box>
-            </CardContent>
-          </Card>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              Active Billed Clients
+            </p>
+            <p className="text-2xl font-bold text-slate-900 mt-1">{uniqueClients}</p>
+            <p className="text-xs text-slate-400 mt-1">Customers with invoices</p>
+          </div>
         </Grid>
       </Grid>
 
@@ -316,11 +268,13 @@ export const ProformaInvoicePage: React.FC<Props> = ({ accountsMode = false }) =
             },
           }}
         >
-          <Tab
-            icon={<FilePlus size={18} />}
-            iconPosition="start"
-            label={editingInvoice ? `Edit Invoice (${editingInvoice.invoiceNo})` : 'New Proforma Invoice'}
-          />
+          {canEdit && (
+            <Tab
+              icon={<FilePlus size={18} />}
+              iconPosition="start"
+              label={editingInvoice ? `Edit Invoice (${editingInvoice.invoiceNo})` : 'New Proforma Invoice'}
+            />
+          )}
           <Tab
             icon={<History size={18} />}
             iconPosition="start"
@@ -330,7 +284,7 @@ export const ProformaInvoicePage: React.FC<Props> = ({ accountsMode = false }) =
       </Box>
 
       {/* Tab Panels */}
-      {activeTab === 0 && (
+      {canEdit && activeTab === 0 && (
         <ProformaInvoiceForm
           initialData={editingInvoice}
           nextInvoiceNoSuggestion={nextInvoiceSuggestion}
@@ -341,10 +295,11 @@ export const ProformaInvoicePage: React.FC<Props> = ({ accountsMode = false }) =
         />
       )}
 
-      {activeTab === 1 && (
+      {(activeTab === 1 || !canEdit) && (
         <ProformaInvoiceHistory
           invoices={invoices}
           loading={loadingInvoices}
+          canEdit={canEdit}
           canDelete={canDelete}
           onEdit={handleEdit}
           onDelete={handleDelete}

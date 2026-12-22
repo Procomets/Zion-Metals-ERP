@@ -177,8 +177,9 @@ interface Props {
 
 const MonthlyExpenseRegisterPage = ({ accountsMode = false }: Props) => {
   const theme = useTheme();
-  const { profile, user } = useAuth();
+  const { profile, user, canEditModule } = useAuth();
   const isAdmin = profile?.role?.toLowerCase() === 'admin';
+  const canEdit = canEditModule('expenseRegister');
 
   // Year / Month selection
   const yearOptions = generateYearOptions();
@@ -201,7 +202,8 @@ const MonthlyExpenseRegisterPage = ({ accountsMode = false }: Props) => {
   const [newLabourName, setNewLabourName] = useState('');
 
   const isLocked = register?.status === 'Locked';
-  const isEditable = !isLocked && (isAdmin || !accountsMode || register?.editable !== false);
+  const isEditable =
+    canEdit && !isLocked && (isAdmin || !accountsMode || register?.editable !== false);
 
   // ─── Load register ──────────────────────────────────────────────────
   const handleLoad = useCallback(async () => {
@@ -809,15 +811,13 @@ const MonthlyExpenseRegisterPage = ({ accountsMode = false }: Props) => {
                           <td style={{ ...cellSx, fontWeight: 700, fontSize: '0.82rem', padding: '8px 12px' }}>
                             Labour Wages (900 Rs per day)
                             {isEditable && isAdmin && (
-                              <Tooltip title="Add Labour">
-                                <IconButton
-                                  size="small"
-                                  onClick={() => setAddLabourOpen(true)}
-                                  sx={{ ml: 1, color: '#0F172A' }}
-                                >
-                                  <Plus size={14} />
-                                </IconButton>
-                              </Tooltip>
+                              <button
+                                type="button"
+                                onClick={() => setAddLabourOpen(true)}
+                                className="ml-2 px-2 py-0.5 rounded-[6px] text-[10.5px] font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                              >
+                                Add Labour
+                              </button>
                             )}
                           </td>
                           {weeks.map((w) => (
@@ -834,15 +834,13 @@ const MonthlyExpenseRegisterPage = ({ accountsMode = false }: Props) => {
                             <td style={{ ...cellSx, padding: '4px 12px 4px 24px', fontSize: '0.8rem', color: '#475569' }}>
                               {emp.employeeName}
                               {isEditable && isAdmin && (
-                                <Tooltip title="Remove">
-                                  <IconButton
-                                    size="small"
-                                    onClick={() => removeLabour(emp.employeeId)}
-                                    sx={{ ml: 0.5, color: '#ef4444', opacity: 0.6, '&:hover': { opacity: 1 } }}
-                                  >
-                                    <Trash2 size={12} />
-                                  </IconButton>
-                                </Tooltip>
+                                <button
+                                  type="button"
+                                  onClick={() => removeLabour(emp.employeeId)}
+                                  className="ml-2 px-2 py-0.5 rounded-[6px] text-[10.5px] font-semibold border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                >
+                                  Remove
+                                </button>
                               )}
                             </td>
                             {weeks.map((w) => (

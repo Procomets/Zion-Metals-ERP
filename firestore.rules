@@ -46,7 +46,7 @@ service cloud.firestore {
     // ── settings collection ──────────────────────────────────────────────────
     match /settings/{docId} {
       allow read: if isAuthenticated();
-      allow write: if isAdmin() || canModule('masterController', 'edit');
+      allow write: if isAdmin() || isProductionManager() || canModule('masterController', 'edit') || canModule('generalSettings', 'edit') || canModule('productionLedger', 'edit');
     }
 
     // ── Production, Quality & Cost data ──────────────────────────────────────
@@ -107,7 +107,7 @@ service cloud.firestore {
 
     match /inventory/{docId} {
       allow read: if isAuthenticated();
-      allow create, update: if isAdmin() || isProductionManager() || isAccounts() || canModule('warehouse', 'edit');
+      allow create, update: if isAdmin() || isProductionManager() || isAccounts() || canModule('warehouse', 'edit') || canModule('masterController', 'edit') || canModule('productionLedger', 'edit');
       allow delete: if isAdmin() || isProductionManager() || isAccounts() || canModule('warehouse', 'delete');
     }
 
@@ -170,8 +170,26 @@ service cloud.firestore {
     // ── Masters / Reference data ─────────────────────────────────────────────
     match /materialMaster/{docId} {
       allow read: if isAuthenticated();
-      allow create, update: if isAdmin() || canModule('masterController', 'edit');
+      allow create, update: if isAdmin() || isProductionManager() || isAccounts() || canModule('masterController', 'edit') || canModule('warehouse', 'edit') || canModule('productionLedger', 'edit');
       allow delete: if isAdmin() || canModule('masterController', 'delete');
+    }
+
+    match /supervisorMaster/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isProductionManager() || canModule('generalSettings', 'edit') || canModule('productionLedger', 'edit');
+      allow delete: if isAdmin() || canModule('generalSettings', 'delete');
+    }
+
+    match /furnaceMaster/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isProductionManager() || canModule('generalSettings', 'edit') || canModule('productionLedger', 'edit');
+      allow delete: if isAdmin() || canModule('generalSettings', 'delete');
+    }
+
+    match /operatorMaster/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || isProductionManager() || canModule('generalSettings', 'edit') || canModule('productionLedger', 'edit');
+      allow delete: if isAdmin() || canModule('generalSettings', 'delete');
     }
 
     match /materials/{docId} {
