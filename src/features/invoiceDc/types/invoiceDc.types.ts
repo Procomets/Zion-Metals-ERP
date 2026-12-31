@@ -26,8 +26,12 @@ export const DEFAULT_GST_API_CONFIG: GstApiConfig = {
   apiPassword: '',
   clientId: '',
   clientSecret: '',
-  eInvoiceEndpoint: '',
-  ewayBillEndpoint: '',
+  eInvoiceEndpoint:
+    import.meta.env.VITE_GST_E_INVOICE_ENDPOINT ||
+    'https://zion-metals-erp.vercel.app/api/generateEInvoice',
+  ewayBillEndpoint:
+    import.meta.env.VITE_GST_E_WAY_BILL_ENDPOINT ||
+    'https://zion-metals-erp.vercel.app/api/generateEWayBill',
 };
 
 export interface BillingPartyInfo {
