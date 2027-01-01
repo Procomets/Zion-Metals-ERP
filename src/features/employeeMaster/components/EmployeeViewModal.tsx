@@ -124,6 +124,10 @@ const EmployeeViewModal: React.FC<EmployeeViewModalProps> = ({ open, onClose, em
                 <DetailRow label="Shift" value={employee.shift} />
                 <DetailRow label="Monthly Income" value={employee.monthlyIncome ? `₹${employee.monthlyIncome}` : ''} />
               </>
+            ) : employee.employeeType === 'Supervisor' ? (
+              <>
+                <DetailRow label="Per Kg Amount" value={employee.perKgAmount ? `₹${employee.perKgAmount}/kg` : ''} />
+              </>
             ) : (
               <>
                 <DetailRow label="Daily Wages" value={employee.dailyWages ? `₹${employee.dailyWages}` : ''} />

@@ -111,20 +111,6 @@ export const ERP_MODULES: ErpModuleDef[] = [
     path: '/cost-ledger-profit',
     category: 'FINANCE & ACCOUNTS',
   },
-  {
-    key: 'expenseRegister',
-    label: 'Expense Register',
-    description: 'Monthly factory overheads, power, fuel, and misc expenses',
-    path: '/expense-register',
-    category: 'FINANCE & ACCOUNTS',
-  },
-  {
-    key: 'productionWages',
-    label: 'Production Wages',
-    description: 'Furnace shift and casting labour wage computations',
-    path: '/production-wages',
-    category: 'FINANCE & ACCOUNTS',
-  },
 
   // HUMAN RESOURCES
   {
@@ -269,7 +255,7 @@ export const buildPresetPermissions = (preset: PresetKey): ModulePermissionsMap 
   }
 
   if (preset === 'accountant') {
-    const viewOnlyKeys = ['finishedGoods', 'productionWages'];
+    const viewOnlyKeys = ['finishedGoods'];
     const editKeys = [
       'dispatch',
       'vendorMaster',
@@ -279,7 +265,6 @@ export const buildPresetPermissions = (preset: PresetKey): ModulePermissionsMap 
       'inwardReceipts',
       'rawMaterialSales',
       'employeeMaster',
-      'expenseRegister',
       'attendance',
       'salarySheet',
     ];

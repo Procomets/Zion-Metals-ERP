@@ -39,7 +39,7 @@ export const generateNextEmployeeId = async (): Promise<string> => {
 export const addEmployee = async (employeeData: Omit<Employee, 'id' | 'createdAt' | 'updatedAt' | 'employeeId' | 'employeeCode'>, userEmail: string): Promise<Employee> => {
   const nextId = await generateNextEmployeeId();
   const numPart = parseInt(nextId.substring(3), 10);
-  const nextCode = `SJMW-${numPart.toString().padStart(3, '0')}`;
+  const nextCode = `ZION-${numPart.toString().padStart(3, '0')}`;
   
   const docRef = doc(collection(db, COLLECTION_NAME));
   

@@ -64,8 +64,6 @@ const Sidebar = ({
     [
       { moduleKey: 'purchaseOrder', text: 'Purchase Order', icon: <ShoppingBag size={17} strokeWidth={1.6} />, path: '/purchase-order' },
       { moduleKey: 'invoiceDc', text: 'Invoice & DC', icon: <FileText size={17} strokeWidth={1.6} />, path: '/invoice-dc' },
-      { moduleKey: 'expenseRegister', text: 'Expense Register', icon: <Wallet size={17} strokeWidth={1.6} />, path: '/expense-register' },
-      { moduleKey: 'productionWages', text: 'Production Wages', icon: <Banknote size={17} strokeWidth={1.6} />, path: '/production-wages' },
     ],
     [
       { moduleKey: 'attendance', text: 'Attendance', icon: <CalendarDays size={17} strokeWidth={1.6} />, path: '/attendance' },

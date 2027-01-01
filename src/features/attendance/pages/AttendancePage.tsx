@@ -124,7 +124,9 @@ const AttendancePage: React.FC = () => {
 
 
   const monthlyEmployees = employees.filter(e => e.employeeType === 'Monthly Salary');
-  const labourEmployees = employees.filter(e => e.employeeType === 'Labour');
+  const labourEmployees = employees.filter(
+    (e) => e.employeeType === 'Labour' || e.employeeType === 'Supervisor'
+  );
 
   const getFilteredEmployees = () => {
     const list = tabValue === 0 ? monthlyEmployees : labourEmployees;

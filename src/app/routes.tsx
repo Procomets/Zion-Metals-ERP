@@ -27,11 +27,9 @@ import DispatchPage from '../features/dispatch/pages/DispatchPage';
 import ProductionManagerLayout from '../layouts/ProductionManagerLayout';
 import PMQualityControlPage from '../features/productionManager/pages/PMQualityControlPage';
 import PMCostLedgerPage from '../features/productionManager/pages/PMCostLedgerPage';
-import MonthlyExpenseRegisterPage from '../features/expenseRegister/pages/MonthlyExpenseRegisterPage';
 import EmployeeMasterPage from '../features/employeeMaster/pages/EmployeeMasterPage';
 import AttendancePage from '../features/attendance/pages/AttendancePage';
 import SalarySheetPage from '../features/salarySheet/pages/SalarySheetPage';
-import ProductionWagesPage from '../features/productionWages/pages/ProductionWagesPage';
 import PurchaseOrderPage from '../features/purchaseOrder/pages/PurchaseOrderPage';
 import InvoiceDcPage from '../features/invoiceDc/pages/InvoiceDcPage';
 import RawMaterialSalesPage from '../features/rawMaterialSales/pages/RawMaterialSalesPage';
@@ -125,10 +123,6 @@ export const router = createBrowserRouter([
             element: <DispatchPage />,
           },
           {
-            path: 'expense-register',
-            element: <MonthlyExpenseRegisterPage />,
-          },
-          {
             path: 'employee-master',
             element: <EmployeeMasterPage />,
           },
@@ -139,10 +133,6 @@ export const router = createBrowserRouter([
           {
             path: 'salary-sheet',
             element: <SalarySheetPage />,
-          },
-          {
-            path: 'production-wages',
-            element: <ProductionWagesPage />,
           },
           {
             path: 'purchase-order',
@@ -204,20 +194,12 @@ export const router = createBrowserRouter([
             element: <InwardReceiptsPage />,
           },
           {
-            path: 'accounts/expense-register',
-            element: <MonthlyExpenseRegisterPage accountsMode />,
-          },
-          {
             path: 'accounts/attendance',
             element: <AttendancePage />,
           },
           {
             path: 'accounts/salary-sheet',
             element: <SalarySheetPage />,
-          },
-          {
-            path: 'accounts/production-wages',
-            element: <ProductionWagesPage />,
           },
         ],
       },

@@ -33,7 +33,6 @@ const ACCOUNTS_SECTIONS: SidebarSection[] = [
   {
     items: [
       { text: 'Purchase Order', icon: <ShoppingBag size={17} strokeWidth={1.6} />, path: '/accounts/purchase-order' },
-      { text: 'Expense Register', icon: <Wallet size={17} strokeWidth={1.6} />, path: '/accounts/expense-register' },
     ],
   },
   {
@@ -41,7 +40,6 @@ const ACCOUNTS_SECTIONS: SidebarSection[] = [
       { text: 'Employee Master', icon: <UserCheck size={17} strokeWidth={1.6} />, path: '/accounts/employee-master' },
       { text: 'Attendance', icon: <CalendarDays size={17} strokeWidth={1.6} />, path: '/accounts/attendance' },
       { text: 'Salary Sheet', icon: <Banknote size={17} strokeWidth={1.6} />, path: '/accounts/salary-sheet' },
-      { text: 'Production Wages', icon: <Banknote size={17} strokeWidth={1.6} />, path: '/accounts/production-wages' },
     ],
   },
   {

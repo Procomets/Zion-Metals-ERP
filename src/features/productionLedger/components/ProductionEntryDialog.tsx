@@ -15,7 +15,6 @@ import { fetchWarehouseStockMap } from '../../warehouse/services/warehouse.servi
 import { subscribeActiveAlloys } from '../../alloyMaster/services/alloyMaster.service';
 import type { AlloyMaster } from '../../alloyMaster/types/alloyMaster.types';
 import {
-  subscribeSupervisors,
   subscribeFurnaces,
   subscribeOperators,
   ensureSupervisorExists,
@@ -23,10 +22,10 @@ import {
   ensureOperatorExists,
 } from '../../generalSettings/services/generalSettings.service';
 import type {
-  SupervisorMasterEntry,
   FurnaceMasterEntry,
   OperatorMasterEntry,
 } from '../../generalSettings/types/generalSettings.types';
+import { getEmployees } from '../../employeeMaster/services/employeeService';
 import {
   buildEmptyForm,
   calcTotalInput,
@@ -66,7 +65,7 @@ const ProductionEntryDialog = ({
   );
   const [alloys, setAlloys] = useState<AlloyMaster[]>([]);
   const [alloysLoading, setAlloysLoading] = useState(false);
-  const [supervisors, setSupervisors] = useState<SupervisorMasterEntry[]>([]);
+  const [supervisors, setSupervisors] = useState<{ id: string; name: string }[]>([]);
   const [furnaces, setFurnaces] = useState<FurnaceMasterEntry[]>([]);
   const [operators, setOperators] = useState<OperatorMasterEntry[]>([]);
   const [addingTarget, setAddingTarget] = useState<'supervisor' | 'furnace' | 'operator' | null>(null);
@@ -88,12 +87,19 @@ const ProductionEntryDialog = ({
       setAlloys(list);
       setAlloysLoading(false);
     });
-    const unsubSupervisors = subscribeSupervisors(setSupervisors);
+    getEmployees()
+      .then((list) => {
+        setSupervisors(
+          list
+            .filter((e) => e.employeeType === 'Supervisor' && e.employmentStatus !== 'Inactive')
+            .map((e) => ({ id: e.id || e.employeeId, name: e.fullName }))
+        );
+      })
+      .catch(() => setSupervisors([]));
     const unsubFurnaces = subscribeFurnaces(setFurnaces);
     const unsubOperators = subscribeOperators(setOperators);
     return () => {
       unsubAlloys();
-      unsubSupervisors();
       unsubFurnaces();
       unsubOperators();
     };

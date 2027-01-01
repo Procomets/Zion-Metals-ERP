@@ -47,7 +47,7 @@ const FifteenDaysSalaryTable = React.forwardRef<SalaryTableRef, FifteenDaysSalar
   onSaveRecord,
   onSaveAllRecords,
 }, ref) => {
-  const [period, setPeriod] = useState<Period>('first15');
+  const period: Period = 'full30';
   const [editableRows, setEditableRows] = useState<Record<string, { previousHolding: number, holdingAmount: number }>>({});
 
   // Initialize editable state
@@ -180,32 +180,7 @@ const FifteenDaysSalaryTable = React.forwardRef<SalaryTableRef, FifteenDaysSalar
 
   return (
     <Box>
-      <Box sx={{ mb: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
-        <ToggleButtonGroup
-          value={period}
-          exclusive
-          onChange={handlePeriodChange}
-          size="small"
-          sx={{
-            '& .MuiToggleButton-root': {
-              textTransform: 'none',
-              fontSize: '0.78rem',
-              fontWeight: 600,
-              color: '#475569',
-              borderColor: '#e2e8f0',
-              px: 1.75,
-              '&.Mui-selected': {
-                bgcolor: '#f1f5f9',
-                color: '#0f172a',
-                fontWeight: 700,
-              },
-            },
-          }}
-        >
-          <ToggleButton value="first15">First 15 Days (1-15)</ToggleButton>
-          <ToggleButton value="next15">Next 15 Days (16-End)</ToggleButton>
-          <ToggleButton value="full30">30 Days / Full Month (1-End)</ToggleButton>
-        </ToggleButtonGroup>
+      <Box sx={{ mb: 2, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
 
         <Button
           variant="contained"

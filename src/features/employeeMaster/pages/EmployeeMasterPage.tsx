@@ -188,6 +188,7 @@ const EmployeeMasterPage: React.FC = () => {
               <MenuItem value="All">All Types</MenuItem>
               <MenuItem value="Monthly Salary">Monthly Salary</MenuItem>
               <MenuItem value="Labour">Labour</MenuItem>
+              <MenuItem value="Supervisor">Supervisor</MenuItem>
             </TextField>
           </Grid>
           <Grid   size={{ xs: 12, sm: 3 }}>
@@ -248,7 +249,7 @@ const EmployeeMasterPage: React.FC = () => {
                     <Chip
                       size="small"
                       label={row.employeeType}
-                      color={row.employeeType === 'Monthly Salary' ? 'primary' : 'secondary'}
+                      color={row.employeeType === 'Monthly Salary' ? 'primary' : row.employeeType === 'Supervisor' ? 'warning' : 'secondary'}
                       variant="outlined"
                     />
                   </TableCell>

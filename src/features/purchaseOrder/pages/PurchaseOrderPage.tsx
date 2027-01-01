@@ -3,11 +3,14 @@ import {
   Alert,
   Button,
   Snackbar,
+  Tab,
+  Tabs,
 } from '@mui/material';
 import { Plus } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import type {
   PurchaseOrder,
+  PurchaseOrderCategory,
   PurchaseOrderFormData,
 } from '../types/purchaseOrder.types';
 import {
@@ -32,6 +35,7 @@ export const PurchaseOrderPage: React.FC<Props> = ({ accountsMode = false }) => 
   const canEdit = canEditModule('purchaseOrder');
 
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
+  const [activeCategory, setActiveCategory] = useState<PurchaseOrderCategory>('OUR_PO');
   const [loadingOrders, setLoadingOrders] = useState<boolean>(true);
   const [formOpen, setFormOpen] = useState<boolean>(false);
   const [editingOrder, setEditingOrder] = useState<PurchaseOrder | null>(null);
@@ -61,11 +65,16 @@ export const PurchaseOrderPage: React.FC<Props> = ({ accountsMode = false }) => 
     return () => unsubscribe();
   }, []);
 
+  const filteredOrders = useMemo(
+    () => orders.filter((o) => (o.poCategory || 'OUR_PO') === activeCategory),
+    [orders, activeCategory]
+  );
+
   const nextPoSuggestion = useMemo(() => generateNextPoNumber(orders), [orders]);
 
-  const totalPos = orders.length;
-  const totalValue = orders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0);
-  const uniqueVendors = new Set(orders.map((o) => o.vendorName).filter(Boolean)).size;
+  const totalPos = filteredOrders.length;
+  const totalValue = filteredOrders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0);
+  const uniqueVendors = new Set(filteredOrders.map((o) => o.vendorName).filter(Boolean)).size;
 
   const handleOpenAdd = () => {
     setEditingOrder(null);
@@ -214,9 +223,23 @@ export const PurchaseOrderPage: React.FC<Props> = ({ accountsMode = false }) => 
               '&:hover': { bgcolor: '#1E293B' },
             }}
           >
-            Add Purchase Order
+            {activeCategory === 'CUSTOMER_PO' ? 'Add Customer Alloy PO' : 'Add Raw Material PO'}
           </Button>
         )}
+      </div>
+
+      {/* 2-Section Tabs: Our PO (Raw Materials) vs Customer PO (Finished Goods Alloy) */}
+      <div className="mb-5 border-b border-slate-200 bg-white rounded-t-xl px-2">
+        <Tabs
+          value={activeCategory}
+          onChange={(_, val) => setActiveCategory(val)}
+          sx={{
+            '& .MuiTab-root': { textTransform: 'none', fontWeight: 700, fontSize: '0.84rem' },
+          }}
+        >
+          <Tab value="OUR_PO" label="Our PO (Raw Materials)" />
+          <Tab value="CUSTOMER_PO" label="Customer PO (Finished Goods Alloy)" />
+        </Tabs>
       </div>
 
       {/* Minimal KPI Cards */}
@@ -239,7 +262,7 @@ export const PurchaseOrderPage: React.FC<Props> = ({ accountsMode = false }) => 
 
         <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4">
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            Active Vendors
+            {activeCategory === 'CUSTOMER_PO' ? 'Active Customers' : 'Active Vendors'}
           </div>
           <div className="text-2xl font-bold text-slate-900 mt-1">{uniqueVendors}</div>
         </div>
@@ -247,7 +270,7 @@ export const PurchaseOrderPage: React.FC<Props> = ({ accountsMode = false }) => 
 
       {/* Previous PO Records Table & Toolbar */}
       <PurchaseOrderHistory
-        orders={orders}
+        orders={filteredOrders}
         loading={loadingOrders}
         canEdit={canEdit}
         canDelete={canDelete}
@@ -268,6 +291,7 @@ export const PurchaseOrderPage: React.FC<Props> = ({ accountsMode = false }) => 
             }
           }}
           initialData={editingOrder}
+          poCategory={activeCategory}
           nextPoNumberSuggestion={nextPoSuggestion}
           onSave={handleSave}
           isSaving={isSaving}

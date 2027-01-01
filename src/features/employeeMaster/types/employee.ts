@@ -1,13 +1,13 @@
 import { Timestamp } from 'firebase/firestore';
 
-export type EmployeeType = 'Monthly Salary' | 'Labour';
+export type EmployeeType = 'Monthly Salary' | 'Labour' | 'Supervisor';
 export type EmploymentStatus = 'Active' | 'Inactive';
 export type Gender = 'Male' | 'Female' | 'Other';
 
 export interface Employee {
   id?: string; // Firestore document ID
   employeeId: string; // EMP0001
-  employeeCode: string; // SJMW-001
+  employeeCode: string; // ZION-001
   
   employeeType: EmployeeType;
   employmentStatus: EmploymentStatus;
@@ -54,6 +54,7 @@ export interface Employee {
   // Compensation
   monthlyIncome?: number;
   dailyWages?: number;
+  perKgAmount?: number;
   
   // Timestamps
   createdAt: Timestamp;

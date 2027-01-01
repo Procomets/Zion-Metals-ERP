@@ -18,6 +18,9 @@ import type { AttendanceRecord } from '../../attendance/types/attendance';
 import type { SalaryRecord } from '../types/salarySheet';
 import MonthlySalaryTable from '../components/MonthlySalaryTable';
 import FifteenDaysSalaryTable from '../components/FifteenDaysSalaryTable';
+import { SupervisorSalaryTable } from '../components/SupervisorSalaryTable';
+import { fetchProductionLedger } from '../../productionLedger/services/productionLedger.service';
+import type { ProductionLedgerEntry } from '../../productionLedger/types/productionLedger.types';
 import ExportExcelButton from '../../../components/common/ExportExcelButton';
 import ExportPdfButton from '../../../components/common/ExportPdfButton';
 
@@ -33,6 +36,7 @@ const SalarySheetPage: React.FC = () => {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
   const [salaryRecords, setSalaryRecords] = useState<SalaryRecord[]>([]);
+  const [productionEntries, setProductionEntries] = useState<ProductionLedgerEntry[]>([]);
   const [loading, setLoading] = useState(false);
 
   const monthYearStr = format(currentMonthDate, 'yyyy-MM');
@@ -44,10 +48,11 @@ const SalarySheetPage: React.FC = () => {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [emps, atts, sals] = await Promise.all([
+      const [emps, atts, sals, prods] = await Promise.all([
         getEmployees(),
         getAttendanceForMonth(monthYearStr),
-        getSalaryRecordsForMonth(monthYearStr)
+        getSalaryRecordsForMonth(monthYearStr),
+        fetchProductionLedger(),
       ]);
       const hasSalaryRecordIds = new Set(sals.map(s => s.employeeId));
       const hasAttendanceIds = new Set(atts.map(a => a.employeeId));
@@ -60,6 +65,7 @@ const SalarySheetPage: React.FC = () => {
       setEmployees(filteredEmps);
       setAttendanceRecords(atts);
       setSalaryRecords(sals);
+      setProductionEntries(prods);
     } catch (error) {
       console.error('Failed to load salary sheet data', error);
     } finally {
@@ -225,7 +231,8 @@ const SalarySheetPage: React.FC = () => {
         <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
           <Tabs value={tabValue} onChange={handleTabChange} indicatorColor="primary" textColor="primary">
             <Tab label="Monthly Salary" />
-            <Tab label="Labour Wages (15 / 30 Days)" />
+            <Tab label="Labour Wages (Full Month)" />
+            <Tab label="Supervisor Salary" />
           </Tabs>
         </Box>
         
@@ -242,11 +249,22 @@ const SalarySheetPage: React.FC = () => {
               monthYearStr={monthYearStr}
               onSaveRecord={handleSaveRecord}
             />
-          ) : (
+          ) : tabValue === 1 ? (
             <FifteenDaysSalaryTable 
               ref={tableRef}
               employees={labourEmployees}
               attendanceRecords={attendanceRecords}
+              salaryRecords={salaryRecords}
+              currentMonth={currentMonthDate}
+              monthYearStr={monthYearStr}
+              onSaveRecord={handleSaveRecord}
+              onSaveAllRecords={handleSaveAllRecords}
+            />
+          ) : (
+            <SupervisorSalaryTable
+              ref={tableRef}
+              employees={employees.filter((e) => e.employeeType === 'Supervisor')}
+              productionEntries={productionEntries}
               salaryRecords={salaryRecords}
               currentMonth={currentMonthDate}
               monthYearStr={monthYearStr}

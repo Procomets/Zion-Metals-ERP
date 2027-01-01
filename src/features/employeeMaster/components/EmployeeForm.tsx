@@ -50,6 +50,7 @@ const initialFormState = {
   dateOfJoining: '',
   monthlyIncome: '',
   dailyWages: '',
+  perKgAmount: '',
   accountNumber: '',
   ifscCode: '',
   bankBranch: '',
@@ -130,6 +131,8 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
         'shift', 'monthlyIncome', 'dateOfJoining', 'accountNumber', 
         'ifscCode', 'bankBranch'
       );
+    } else if (formData.employeeType === 'Supervisor') {
+      requiredFields.push('perKgAmount');
     } else {
       requiredFields.push('dailyWages');
     }
@@ -194,6 +197,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
   };
 
   const isMonthlySalary = formData.employeeType === 'Monthly Salary';
+  const isSupervisor = formData.employeeType === 'Supervisor';
 
   return (
     <Dialog open={open} onClose={!loading ? onClose : undefined} maxWidth="md" fullWidth>
@@ -223,6 +227,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
               >
                 <MenuItem value="Monthly Salary">Monthly Salary</MenuItem>
                 <MenuItem value="Labour">Labour</MenuItem>
+                <MenuItem value="Supervisor">Supervisor</MenuItem>
               </TextField>
             </Grid>
             <Grid   size={{ xs: 12, sm: 6 }}>
@@ -580,15 +585,32 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                 Compensation
               </Typography>
               <Grid container spacing={2}>
-                <Grid   size={{ xs: 12, sm: 6 }}>
-                  <TextField required
-                    fullWidth
-                    label="Daily Wages"
-                    name="dailyWages" error={!!errors.dailyWages} helperText={errors.dailyWages}
-                    type="number"
-                    value={formData.dailyWages}
-                    onChange={handleChange}
-                  />
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  {isSupervisor ? (
+                    <TextField
+                      required
+                      fullWidth
+                      label="Per Kg Amount (₹/kg)"
+                      name="perKgAmount"
+                      error={!!errors.perKgAmount}
+                      helperText={errors.perKgAmount}
+                      type="number"
+                      value={formData.perKgAmount}
+                      onChange={handleChange}
+                    />
+                  ) : (
+                    <TextField
+                      required
+                      fullWidth
+                      label="Daily Wages"
+                      name="dailyWages"
+                      error={!!errors.dailyWages}
+                      helperText={errors.dailyWages}
+                      type="number"
+                      value={formData.dailyWages}
+                      onChange={handleChange}
+                    />
+                  )}
                 </Grid>
               </Grid>
             </Box>

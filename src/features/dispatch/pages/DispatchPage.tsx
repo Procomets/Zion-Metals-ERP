@@ -22,7 +22,12 @@ import {
   updateDispatch,
   deleteDispatch,
 } from '../services/dispatch.service';
-import type { DispatchEntry, DispatchFormData } from '../types/dispatch.types';
+import {
+  getEmptyDispatchForm,
+  type DispatchEntry,
+  type DispatchFormData,
+  type DispatchGstType,
+} from '../types/dispatch.types';
 import ExportExcelButton from '../../../components/common/ExportExcelButton';
 
 import { fetchFinishedGoods } from '../../finishedGoods/services/finishedGoods.service';
@@ -217,19 +222,11 @@ interface DispatchDialogProps {
 const DispatchDialog = ({ open, onClose, onSave, initial, finishedGoods, customers, saving }: DispatchDialogProps) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-  const emptyForm = (): DispatchFormData => ({
-    dispatchDate: new Date().toISOString().slice(0, 10),
-    customerId: '',
-    customerName: '',
-    alloyType: '',
-    dispatchItems: [],
-    vehicleNumber: '',
-    driverName: '',
-    remarks: '',
-  });
+  const emptyForm = (): DispatchFormData => getEmptyDispatchForm();
 
   const [form, setForm] = useState<DispatchFormData>(emptyForm());
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
+  const [previewTab, setPreviewTab] = useState<'invoice' | 'dc'>('invoice');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   // Available heats for dispatch (manuallyApproved, remaining > 0)
@@ -303,6 +300,20 @@ const DispatchDialog = ({ open, onClose, onSave, initial, finishedGoods, custome
           vehicleNumber: initial.vehicleNumber,
           driverName: initial.driverName,
           remarks: initial.remarks,
+          sellingPricePerKg: initial.sellingPricePerKg ?? '',
+          gstType: initial.gstType ?? 'CGST_SGST',
+          cgstRate: initial.cgstRate ?? 9,
+          sgstRate: initial.sgstRate ?? 9,
+          igstRate: initial.igstRate ?? 0,
+          paymentTerms: initial.paymentTerms || 'IMMEDIATE',
+          buyerOrderNo: initial.buyerOrderNo || '',
+          buyerOrderDate: initial.buyerOrderDate || '',
+          dispatchedThrough: initial.dispatchedThrough || 'BY ROAD',
+          destination: initial.destination || '',
+          billOfLadingNo: initial.billOfLadingNo || '',
+          termsOfDelivery: initial.termsOfDelivery || '',
+          transporterName: initial.transporterName || '',
+          approxDistanceKm: initial.approxDistanceKm ?? '',
         });
       } else {
         setForm(emptyForm());
@@ -386,6 +397,26 @@ const DispatchDialog = ({ open, onClose, onSave, initial, finishedGoods, custome
         pcs <= item.availablePieces
       );
     });
+  const step4Valid = Boolean(
+    form.vehicleNumber.trim() &&
+    form.driverName.trim() &&
+    form.sellingPricePerKg !== '' &&
+    Number(form.sellingPricePerKg) > 0
+  );
+
+  const billingCalc = useMemo(() => {
+    const rate = Number(form.sellingPricePerKg) || 0;
+    const taxable = totalWeight * rate;
+    const cgstRate = form.gstType === 'CGST_SGST' ? 9 : form.gstType === 'CUSTOM_GST' ? Number(form.cgstRate) || 0 : 0;
+    const sgstRate = form.gstType === 'CGST_SGST' ? 9 : form.gstType === 'CUSTOM_GST' ? Number(form.sgstRate) || 0 : 0;
+    const igstRate = form.gstType === 'IGST' ? 18 : form.gstType === 'CUSTOM_GST' ? Number(form.igstRate) || 0 : 0;
+    const cgstAmt = (taxable * cgstRate) / 100;
+    const sgstAmt = (taxable * sgstRate) / 100;
+    const igstAmt = (taxable * igstRate) / 100;
+    const totalTax = cgstAmt + sgstAmt + igstAmt;
+    const grandTotal = Math.round(taxable + totalTax);
+    return { rate, taxable, cgstRate, sgstRate, igstRate, cgstAmt, sgstAmt, igstAmt, totalTax, grandTotal };
+  }, [totalWeight, form.sellingPricePerKg, form.gstType, form.cgstRate, form.sgstRate, form.igstRate]);
 
   const validate = (): boolean => {
     const e: Record<string, string> = {};
@@ -430,9 +461,9 @@ const DispatchDialog = ({ open, onClose, onSave, initial, finishedGoods, custome
         paper: {
           sx: {
             width: '100%',
-            maxWidth: isMobile ? '100%' : 560,
-            height: isMobile ? '100vh' : 580,
-            maxHeight: isMobile ? '100vh' : '90vh',
+            maxWidth: isMobile ? '100%' : step === 5 ? 920 : 760,
+            height: isMobile ? '100vh' : '86vh',
+            maxHeight: isMobile ? '100vh' : '92vh',
             display: 'flex',
             flexDirection: 'column',
             borderRadius: isMobile ? 0 : '10px',
@@ -447,7 +478,7 @@ const DispatchDialog = ({ open, onClose, onSave, initial, finishedGoods, custome
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
             <IconButton
               size="small"
-              onClick={() => (step > 1 ? setStep((s) => (s - 1) as 1 | 2 | 3 | 4) : onClose())}
+              onClick={() => (step > 1 ? setStep((s) => (s - 1) as 1 | 2 | 3 | 4 | 5) : onClose())}
               sx={{ color: '#0f172a' }}
             >
               <ArrowLeft size={18} />
@@ -465,7 +496,7 @@ const DispatchDialog = ({ open, onClose, onSave, initial, finishedGoods, custome
             {step > 1 && (
               <Button
                 size="small"
-                onClick={() => setStep((s) => (s - 1) as 1 | 2 | 3 | 4)}
+                onClick={() => setStep((s) => (s - 1) as 1 | 2 | 3 | 4 | 5)}
                 sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.82rem', color: '#0f172a', minWidth: 'auto' }}
               >
                 Back
@@ -478,14 +509,14 @@ const DispatchDialog = ({ open, onClose, onSave, initial, finishedGoods, custome
         </Box>
       </DialogTitle>
 
-      {/* 4-Step Horizontal Progress Bar */}
+      {/* 5-Step Horizontal Progress Bar */}
       <Box sx={{ bgcolor: '#ffffff', px: 3, py: 1.75, borderBottom: '1px solid #e2e8f0' }}>
         <Box sx={{ display: 'flex', alignItems: 'center' }}>
-          {([1, 2, 3, 4] as const).map((s, idx) => {
+          {([1, 2, 3, 4, 5] as const).map((s, idx) => {
             const completed = s < step;
             const active = s === step;
             return (
-              <Box key={s} sx={{ display: 'flex', alignItems: 'center', flex: idx < 3 ? 1 : 'initial' }}>
+              <Box key={s} sx={{ display: 'flex', alignItems: 'center', flex: idx < 4 ? 1 : 'initial' }}>
                 <Box
                   onClick={() => { if (completed) setStep(s); }}
                   sx={{
@@ -908,76 +939,224 @@ const DispatchDialog = ({ open, onClose, onSave, initial, finishedGoods, custome
           </>
         )}
 
-        {/* ── STEP 4: Review Summary, Transport Details & Heat Breakdown ── */}
+        {/* ── STEP 4: Pricing, GST, Transport & Invoice/DC Details ── */}
         {step === 4 && (
           <>
-            {/* Summary Overview Card */}
-            <Box sx={{ bgcolor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', p: 2, display: 'flex', flexDirection: 'column', gap: 0.85 }}>
-              {[
-                ['Vendor Code', selectedVendor?.vendorCode || form.customerName || '—'],
-                ['Customer', form.customerName || '—'],
-                ['Alloy Type', form.alloyType || '—'],
-                ['Dispatch Date', formattedDispatchDate],
-                ['Total Weight', `${totalWeight.toFixed(2)} kg`],
-                ['Total Pieces', `${totalPieces}`],
-                ['Heats', `${form.dispatchItems.length}`],
-              ].map(([label, val]) => (
-                <Box key={label} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Typography sx={{ fontSize: '0.82rem', color: '#64748b', fontWeight: 500 }}>{label}</Typography>
-                  <Typography sx={{ fontSize: '0.84rem', color: '#0f172a', fontWeight: 700 }}>{val}</Typography>
+            {/* Pricing & GST Card */}
+            <Box sx={{ bgcolor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+              <Typography sx={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a' }}>
+                Pricing &amp; GST
+              </Typography>
+
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                <TextField
+                  fullWidth
+                  required
+                  type="number"
+                  label="Selling Price (₹ / kg)"
+                  size="small"
+                  value={form.sellingPricePerKg}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      sellingPricePerKg: e.target.value === '' ? '' : Number(e.target.value),
+                    }))
+                  }
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+                />
+
+                <FormControl fullWidth size="small">
+                  <InputLabel>GST Type</InputLabel>
+                  <Select
+                    label="GST Type"
+                    value={form.gstType}
+                    onChange={(e) => {
+                      const gt = e.target.value as DispatchGstType;
+                      setForm((p) => ({
+                        ...p,
+                        gstType: gt,
+                        cgstRate: gt === 'CGST_SGST' ? 9 : gt === 'CUSTOM_GST' ? p.cgstRate : 0,
+                        sgstRate: gt === 'CGST_SGST' ? 9 : gt === 'CUSTOM_GST' ? p.sgstRate : 0,
+                        igstRate: gt === 'IGST' ? 18 : gt === 'CUSTOM_GST' ? p.igstRate : 0,
+                      }));
+                    }}
+                    sx={{ borderRadius: '6px' }}
+                  >
+                    <MenuItem value="CGST_SGST">CGST + SGST (9% + 9%)</MenuItem>
+                    <MenuItem value="IGST">IGST (18%)</MenuItem>
+                    <MenuItem value="CUSTOM_GST">Customized GST</MenuItem>
+                    <MenuItem value="NO_GST">No GST (0%)</MenuItem>
+                  </Select>
+                </FormControl>
+              </Box>
+
+              {form.gstType === 'CUSTOM_GST' && (
+                <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 1 }}>
+                  <TextField
+                    type="number"
+                    label="CGST %"
+                    size="small"
+                    value={form.cgstRate}
+                    onChange={(e) => setForm((p) => ({ ...p, cgstRate: e.target.value === '' ? '' : Number(e.target.value) }))}
+                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+                  />
+                  <TextField
+                    type="number"
+                    label="SGST %"
+                    size="small"
+                    value={form.sgstRate}
+                    onChange={(e) => setForm((p) => ({ ...p, sgstRate: e.target.value === '' ? '' : Number(e.target.value) }))}
+                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+                  />
+                  <TextField
+                    type="number"
+                    label="IGST %"
+                    size="small"
+                    value={form.igstRate}
+                    onChange={(e) => setForm((p) => ({ ...p, igstRate: e.target.value === '' ? '' : Number(e.target.value) }))}
+                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+                  />
                 </Box>
-              ))}
+              )}
+
+              <Box sx={{ bgcolor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', p: 1.25, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Typography sx={{ fontSize: '0.78rem', color: '#64748b' }}>
+                  Taxable: <strong>₹{billingCalc.taxable.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</strong> · GST: <strong>₹{billingCalc.totalTax.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</strong>
+                </Typography>
+                <Typography sx={{ fontSize: '0.88rem', fontWeight: 800, color: '#0f172a' }}>
+                  Total: ₹{billingCalc.grandTotal.toLocaleString('en-IN')}
+                </Typography>
+              </Box>
             </Box>
 
-            {/* Transport Details Card */}
-            <Box sx={{ bgcolor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            {/* Transport & Invoice / DC Details Card */}
+            <Box sx={{ bgcolor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', p: 2, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
                 <Box sx={{ width: 28, height: 28, borderRadius: '6px', bgcolor: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Car size={15} color="#475569" />
                 </Box>
                 <Typography sx={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a' }}>
-                  Transport Details
+                  Transport &amp; Invoice / DC Details
                 </Typography>
+              </Box>
+
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                <TextField
+                  fullWidth
+                  required
+                  label="Vehicle Number"
+                  placeholder="e.g. TN517846"
+                  size="small"
+                  value={form.vehicleNumber}
+                  onChange={(e) => setForm((p) => ({ ...p, vehicleNumber: e.target.value.toUpperCase() }))}
+                  error={!!errors.vehicleNumber}
+                  helperText={errors.vehicleNumber}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+                />
+                <TextField
+                  fullWidth
+                  required
+                  label="Driver Name"
+                  size="small"
+                  value={form.driverName}
+                  onChange={(e) => setForm((p) => ({ ...p, driverName: e.target.value }))}
+                  error={!!errors.driverName}
+                  helperText={errors.driverName}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+                />
+              </Box>
+
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                <TextField
+                  fullWidth
+                  label="Mode / Terms of Payment"
+                  size="small"
+                  value={form.paymentTerms}
+                  onChange={(e) => setForm((p) => ({ ...p, paymentTerms: e.target.value }))}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+                />
+                <TextField
+                  fullWidth
+                  label="Dispatched Through"
+                  size="small"
+                  value={form.dispatchedThrough}
+                  onChange={(e) => setForm((p) => ({ ...p, dispatchedThrough: e.target.value }))}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+                />
+              </Box>
+
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                <TextField
+                  fullWidth
+                  label="Buyer's Order No."
+                  size="small"
+                  value={form.buyerOrderNo}
+                  onChange={(e) => setForm((p) => ({ ...p, buyerOrderNo: e.target.value }))}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+                />
+                <TextField
+                  fullWidth
+                  type="date"
+                  label="Buyer's Order Date"
+                  size="small"
+                  slotProps={{ inputLabel: { shrink: true } }}
+                  value={form.buyerOrderDate}
+                  onChange={(e) => setForm((p) => ({ ...p, buyerOrderDate: e.target.value }))}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+                />
+              </Box>
+
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                <TextField
+                  fullWidth
+                  label="Destination"
+                  placeholder="e.g. CHENNAI"
+                  size="small"
+                  value={form.destination}
+                  onChange={(e) => setForm((p) => ({ ...p, destination: e.target.value.toUpperCase() }))}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+                />
+                <TextField
+                  fullWidth
+                  label="Bill of Lading / LR-RR No."
+                  size="small"
+                  value={form.billOfLadingNo}
+                  onChange={(e) => setForm((p) => ({ ...p, billOfLadingNo: e.target.value }))}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+                />
+              </Box>
+
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                <TextField
+                  fullWidth
+                  label="Transporter Name"
+                  size="small"
+                  value={form.transporterName}
+                  onChange={(e) => setForm((p) => ({ ...p, transporterName: e.target.value }))}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+                />
+                <TextField
+                  fullWidth
+                  type="number"
+                  label="Approx Distance (km)"
+                  size="small"
+                  value={form.approxDistanceKm}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      approxDistanceKm: e.target.value === '' ? '' : Number(e.target.value),
+                    }))
+                  }
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+                />
               </Box>
 
               <TextField
                 fullWidth
-                label="Vehicle Number"
-                placeholder="e.g. TN-2026-CM"
+                label="Terms of Delivery"
                 size="small"
-                value={form.vehicleNumber}
-                onChange={(e) => setForm((p) => ({ ...p, vehicleNumber: e.target.value.toUpperCase() }))}
-                error={!!errors.vehicleNumber}
-                helperText={errors.vehicleNumber}
-                slotProps={{
-                  input: {
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <Car size={16} color="#475569" />
-                      </InputAdornment>
-                    ),
-                  },
-                }}
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
-              />
-
-              <TextField
-                fullWidth
-                label="Driver Name"
-                size="small"
-                value={form.driverName}
-                onChange={(e) => setForm((p) => ({ ...p, driverName: e.target.value }))}
-                error={!!errors.driverName}
-                helperText={errors.driverName}
-                slotProps={{
-                  input: {
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <User size={16} color="#475569" />
-                      </InputAdornment>
-                    ),
-                  },
-                }}
+                value={form.termsOfDelivery}
+                onChange={(e) => setForm((p) => ({ ...p, termsOfDelivery: e.target.value }))}
                 sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
               />
 
@@ -985,49 +1164,289 @@ const DispatchDialog = ({ open, onClose, onSave, initial, finishedGoods, custome
                 fullWidth
                 label="Remarks (optional)"
                 size="small"
-                multiline
-                rows={2}
                 value={form.remarks}
                 onChange={(e) => setForm((p) => ({ ...p, remarks: e.target.value }))}
-                slotProps={{
-                  input: {
-                    startAdornment: (
-                      <InputAdornment position="start" sx={{ alignSelf: 'flex-start', mt: 1 }}>
-                        <FileText size={16} color="#475569" />
-                      </InputAdornment>
-                    ),
-                  },
-                }}
                 sx={{ '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
               />
             </Box>
+          </>
+        )}
 
-            {/* Heat Breakdown Card */}
-            <Box sx={{ bgcolor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', p: 2 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, mb: 1.25 }}>
-                <Box sx={{ width: 28, height: 28, borderRadius: '6px', bgcolor: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <FileText size={15} color="#475569" />
-                </Box>
-                <Typography sx={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a' }}>
-                  Heat Breakdown
-                </Typography>
-              </Box>
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.85 }}>
-                {form.dispatchItems.map((item) => (
-                  <Box
-                    key={item.finishedGoodsId}
-                    sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-                  >
-                    <Typography sx={{ fontWeight: 700, fontSize: '0.84rem', color: '#0f172a' }}>
-                      Heat #{item.heatNo}
-                    </Typography>
-                    <Typography sx={{ fontSize: '0.82rem', color: '#64748b', fontWeight: 500 }}>
-                      {Number(item.dispatchWeightKg || 0).toFixed(1)} kg | {item.dispatchPieces || 0} pcs
-                    </Typography>
-                  </Box>
-                ))}
-              </Box>
+        {/* ── STEP 5: Preview Tax Invoice & Delivery Challan Before Dispatch ── */}
+        {step === 5 && (
+          <>
+            <Box sx={{ display: 'flex', gap: 1, bgcolor: '#e2e8f0', p: 0.5, borderRadius: '8px' }}>
+              <Button
+                fullWidth
+                size="small"
+                onClick={() => setPreviewTab('invoice')}
+                sx={{
+                  textTransform: 'none',
+                  fontWeight: 700,
+                  fontSize: '0.8rem',
+                  borderRadius: '6px',
+                  bgcolor: previewTab === 'invoice' ? '#ffffff' : 'transparent',
+                  color: '#0f172a',
+                  boxShadow: previewTab === 'invoice' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                }}
+              >
+                Tax Invoice Preview
+              </Button>
+              <Button
+                fullWidth
+                size="small"
+                onClick={() => setPreviewTab('dc')}
+                sx={{
+                  textTransform: 'none',
+                  fontWeight: 700,
+                  fontSize: '0.8rem',
+                  borderRadius: '6px',
+                  bgcolor: previewTab === 'dc' ? '#ffffff' : 'transparent',
+                  color: '#0f172a',
+                  boxShadow: previewTab === 'dc' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                }}
+              >
+                Delivery Challan (DC) Preview
+              </Button>
             </Box>
+
+            {previewTab === 'invoice' ? (
+              <Box sx={{ bgcolor: '#ffffff', border: '1px solid #0f172a', p: 2, color: '#000000', fontSize: '0.72rem', fontFamily: 'Arial, sans-serif' }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                  <Box sx={{ width: 120 }} />
+                  <Typography sx={{ fontWeight: 700, fontSize: '0.92rem' }}>Tax Invoice</Typography>
+                  <Typography sx={{ fontSize: '0.68rem', fontStyle: 'italic' }}>(ORIGINAL FOR RECIPIENT)</Typography>
+                </Box>
+
+                {/* Top Grid */}
+                <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', border: '1px solid #000' }}>
+                  {/* Left: Seller, Consignee, Buyer */}
+                  <Box sx={{ borderRight: '1px solid #000', display: 'flex', flexDirection: 'column' }}>
+                    <Box sx={{ p: 1, borderBottom: '1px solid #000' }}>
+                      <Typography sx={{ fontWeight: 800, fontSize: '0.78rem' }}>ZION METALS</Typography>
+                      <Typography sx={{ fontSize: '0.68rem' }}>State Name : Tamil Nadu, Code : 33</Typography>
+                    </Box>
+                    <Box sx={{ p: 1, borderBottom: '1px solid #000' }}>
+                      <Typography sx={{ fontSize: '0.65rem', color: '#334155' }}>Consignee (Ship to)</Typography>
+                      <Typography sx={{ fontWeight: 700, fontSize: '0.74rem' }}>{form.customerName || '—'}</Typography>
+                      <Typography sx={{ fontSize: '0.68rem' }}>
+                        {[selectedVendor?.companyAddress?.addressLine1, selectedVendor?.companyAddress?.city, selectedVendor?.companyAddress?.state, selectedVendor?.companyAddress?.pinCode].filter(Boolean).join(', ') || '—'}
+                      </Typography>
+                      <Typography sx={{ fontSize: '0.68rem' }}>GSTIN/UIN : {selectedVendor?.gstNumber || '—'}</Typography>
+                    </Box>
+                    <Box sx={{ p: 1 }}>
+                      <Typography sx={{ fontSize: '0.65rem', color: '#334155' }}>Buyer (Bill to)</Typography>
+                      <Typography sx={{ fontWeight: 700, fontSize: '0.74rem' }}>{form.customerName || '—'}</Typography>
+                      <Typography sx={{ fontSize: '0.68rem' }}>
+                        {[selectedVendor?.companyAddress?.addressLine1, selectedVendor?.companyAddress?.city, selectedVendor?.companyAddress?.state, selectedVendor?.companyAddress?.pinCode].filter(Boolean).join(', ') || '—'}
+                      </Typography>
+                      <Typography sx={{ fontSize: '0.68rem' }}>GSTIN/UIN : {selectedVendor?.gstNumber || '—'}</Typography>
+                    </Box>
+                  </Box>
+
+                  {/* Right: Invoice & Dispatch Metadata */}
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+                    {[
+                      ['Invoice No.', 'AUTO (ON SAVE)'],
+                      ['Dated', formattedDispatchDate],
+                      ['Delivery Note', 'AUTO (ON SAVE)'],
+                      ['Mode/Terms of Payment', form.paymentTerms || 'IMMEDIATE'],
+                      ['Reference No. & Date.', 'AUTO (DSP)'],
+                      ['Other References', form.remarks || '—'],
+                      ["Buyer's Order No.", form.buyerOrderNo || '—'],
+                      ['Dated', form.buyerOrderDate || '—'],
+                      ['Dispatch Doc No.', 'AUTO (DSP)'],
+                      ['Delivery Note Date', formattedDispatchDate],
+                      ['Dispatched through', form.dispatchedThrough || 'BY ROAD'],
+                      ['Destination', form.destination || '—'],
+                      ['Bill of Lading/LR-RR No.', form.billOfLadingNo || `dt. ${formattedDispatchDate}`],
+                      ['Motor Vehicle No.', form.vehicleNumber || '—'],
+                    ].map(([lbl, val], idx) => (
+                      <Box
+                        key={`${lbl}-${idx}`}
+                        sx={{
+                          p: 0.65,
+                          borderBottom: '1px solid #000',
+                          borderRight: idx % 2 === 0 ? '1px solid #000' : 'none',
+                        }}
+                      >
+                        <Typography sx={{ fontSize: '0.62rem', color: '#334155' }}>{lbl}</Typography>
+                        <Typography sx={{ fontSize: '0.69rem', fontWeight: 700 }}>{val}</Typography>
+                      </Box>
+                    ))}
+                    <Box sx={{ gridColumn: '1 / -1', p: 0.65 }}>
+                      <Typography sx={{ fontSize: '0.62rem', color: '#334155' }}>Terms of Delivery</Typography>
+                      <Typography sx={{ fontSize: '0.69rem', fontWeight: 600 }}>{form.termsOfDelivery || '—'}</Typography>
+                    </Box>
+                  </Box>
+                </Box>
+
+                {/* Item Table */}
+                <Box sx={{ border: '1px solid #000', borderTop: 'none' }}>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '40px 1fr 70px 85px 75px 45px 95px', borderBottom: '1px solid #000', fontWeight: 700, bgcolor: '#f8fafc' }}>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'center' }}>Sl No.</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000' }}>Description of Goods</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'center' }}>HSN/SAC</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'right' }}>Quantity</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'right' }}>Rate</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'center' }}>per</Box>
+                    <Box sx={{ p: 0.6, textAlign: 'right' }}>Amount</Box>
+                  </Box>
+
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '40px 1fr 70px 85px 75px 45px 95px', minHeight: 80 }}>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'center' }}>1</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000' }}>
+                      <Typography sx={{ fontWeight: 700, fontSize: '0.72rem' }}>ALUMINIUM INGOTS ({form.alloyType})</Typography>
+                      {billingCalc.cgstRate > 0 && <Typography sx={{ fontSize: '0.7rem', textAlign: 'right', mt: 1, fontWeight: 700 }}>CGST</Typography>}
+                      {billingCalc.sgstRate > 0 && <Typography sx={{ fontSize: '0.7rem', textAlign: 'right', fontWeight: 700 }}>SGST</Typography>}
+                      {billingCalc.igstRate > 0 && <Typography sx={{ fontSize: '0.7rem', textAlign: 'right', mt: 1, fontWeight: 700 }}>IGST</Typography>}
+                    </Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'center' }}>7601</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'right', fontWeight: 700 }}>{totalWeight.toFixed(3)} KGS</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'right' }}>
+                      <Typography sx={{ fontSize: '0.72rem' }}>{billingCalc.rate.toFixed(2)}</Typography>
+                      {billingCalc.cgstRate > 0 && <Typography sx={{ fontSize: '0.7rem', mt: 1 }}>{billingCalc.cgstRate}</Typography>}
+                      {billingCalc.sgstRate > 0 && <Typography sx={{ fontSize: '0.7rem' }}>{billingCalc.sgstRate}</Typography>}
+                      {billingCalc.igstRate > 0 && <Typography sx={{ fontSize: '0.7rem', mt: 1 }}>{billingCalc.igstRate}</Typography>}
+                    </Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'center' }}>
+                      <Typography sx={{ fontSize: '0.72rem' }}>KGS</Typography>
+                      {billingCalc.cgstRate > 0 && <Typography sx={{ fontSize: '0.7rem', mt: 1 }}>%</Typography>}
+                      {billingCalc.sgstRate > 0 && <Typography sx={{ fontSize: '0.7rem' }}>%</Typography>}
+                      {billingCalc.igstRate > 0 && <Typography sx={{ fontSize: '0.7rem', mt: 1 }}>%</Typography>}
+                    </Box>
+                    <Box sx={{ p: 0.6, textAlign: 'right', fontWeight: 700 }}>
+                      <Typography sx={{ fontSize: '0.72rem', fontWeight: 700 }}>{billingCalc.taxable.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Typography>
+                      {billingCalc.cgstRate > 0 && <Typography sx={{ fontSize: '0.7rem', mt: 1, fontWeight: 700 }}>{billingCalc.cgstAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Typography>}
+                      {billingCalc.sgstRate > 0 && <Typography sx={{ fontSize: '0.7rem', fontWeight: 700 }}>{billingCalc.sgstAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Typography>}
+                      {billingCalc.igstRate > 0 && <Typography sx={{ fontSize: '0.7rem', mt: 1, fontWeight: 700 }}>{billingCalc.igstAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Typography>}
+                    </Box>
+                  </Box>
+
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '40px 1fr 70px 85px 75px 45px 95px', borderTop: '1px solid #000', fontWeight: 800 }}>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000' }} />
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'right' }}>Total</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000' }} />
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'right' }}>{totalWeight.toFixed(3)} KGS</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000' }} />
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000' }} />
+                    <Box sx={{ p: 0.6, textAlign: 'right' }}>Rs. {billingCalc.grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</Box>
+                  </Box>
+                </Box>
+
+                {/* Declaration & Signatory */}
+                <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', border: '1px solid #000', borderTop: 'none' }}>
+                  <Box sx={{ p: 0.8, borderRight: '1px solid #000' }}>
+                    <Typography sx={{ fontSize: '0.65rem', textDecoration: 'underline', fontWeight: 700 }}>Declaration</Typography>
+                    <Typography sx={{ fontSize: '0.65rem' }}>We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.</Typography>
+                  </Box>
+                  <Box sx={{ p: 0.8, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+                    <Typography sx={{ fontSize: '0.7rem', fontWeight: 700 }}>for ZION METALS</Typography>
+                    <Typography sx={{ fontSize: '0.65rem', mt: 2 }}>Authorised Signatory</Typography>
+                  </Box>
+                </Box>
+              </Box>
+            ) : (
+              <Box sx={{ bgcolor: '#ffffff', border: '1px solid #0f172a', p: 2, color: '#000000', fontSize: '0.72rem', fontFamily: 'Arial, sans-serif' }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                  <Box sx={{ width: 120 }} />
+                  <Typography sx={{ fontWeight: 800, fontSize: '0.92rem' }}>DELIVERY NOTE</Typography>
+                  <Typography sx={{ fontSize: '0.68rem', fontStyle: 'italic' }}>(ORIGINAL FOR CONSIGNEE)</Typography>
+                </Box>
+
+                <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', border: '1px solid #000' }}>
+                  <Box sx={{ borderRight: '1px solid #000', display: 'flex', flexDirection: 'column' }}>
+                    <Box sx={{ p: 1, borderBottom: '1px solid #000' }}>
+                      <Typography sx={{ fontWeight: 800, fontSize: '0.78rem' }}>ZION METALS</Typography>
+                      <Typography sx={{ fontSize: '0.68rem' }}>State Name : Tamil Nadu, Code : 33</Typography>
+                    </Box>
+                    <Box sx={{ p: 1, borderBottom: '1px solid #000' }}>
+                      <Typography sx={{ fontSize: '0.65rem', color: '#334155' }}>Consignee (Ship to)</Typography>
+                      <Typography sx={{ fontWeight: 700, fontSize: '0.74rem' }}>{form.customerName || '—'}</Typography>
+                      <Typography sx={{ fontSize: '0.68rem' }}>GSTIN/UIN : {selectedVendor?.gstNumber || '—'}</Typography>
+                    </Box>
+                    <Box sx={{ p: 1 }}>
+                      <Typography sx={{ fontSize: '0.65rem', color: '#334155' }}>Buyer (Bill to)</Typography>
+                      <Typography sx={{ fontWeight: 700, fontSize: '0.74rem' }}>{form.customerName || '—'}</Typography>
+                      <Typography sx={{ fontSize: '0.68rem' }}>GSTIN/UIN : {selectedVendor?.gstNumber || '—'}</Typography>
+                    </Box>
+                  </Box>
+
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+                    {[
+                      ['Delivery Note No.', 'AUTO (ON SAVE)'],
+                      ['Dated', formattedDispatchDate],
+                      ['Mode/Terms of Payment', form.paymentTerms || 'IMMEDIATE'],
+                      ['Other References', form.remarks || '—'],
+                      ['Reference No. & Date.', 'AUTO (DSP)'],
+                      ["Buyer's Order No.", form.buyerOrderNo || '—'],
+                      ['Dispatch Doc No.', 'AUTO (DSP)'],
+                      ['Dated', form.buyerOrderDate || '—'],
+                      ['Dispatched through', form.dispatchedThrough || 'BY ROAD'],
+                      ['Destination', form.destination || '—'],
+                      ['Bill of Lading/LR-RR No.', form.billOfLadingNo || `dt. ${formattedDispatchDate}`],
+                      ['Motor Vehicle No.', form.vehicleNumber || '—'],
+                    ].map(([lbl, val], idx) => (
+                      <Box
+                        key={`${lbl}-${idx}`}
+                        sx={{
+                          p: 0.65,
+                          borderBottom: '1px solid #000',
+                          borderRight: idx % 2 === 0 ? '1px solid #000' : 'none',
+                        }}
+                      >
+                        <Typography sx={{ fontSize: '0.62rem', color: '#334155' }}>{lbl}</Typography>
+                        <Typography sx={{ fontSize: '0.69rem', fontWeight: 700 }}>{val}</Typography>
+                      </Box>
+                    ))}
+                    <Box sx={{ gridColumn: '1 / -1', p: 0.65 }}>
+                      <Typography sx={{ fontSize: '0.62rem', color: '#334155' }}>Terms of Delivery</Typography>
+                      <Typography sx={{ fontSize: '0.69rem', fontWeight: 600 }}>{form.termsOfDelivery || '—'}</Typography>
+                    </Box>
+                  </Box>
+                </Box>
+
+                <Box sx={{ border: '1px solid #000', borderTop: 'none' }}>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '40px 1fr 70px 85px 75px 45px 95px', borderBottom: '1px solid #000', fontWeight: 700, bgcolor: '#f8fafc' }}>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'center' }}>Sl No.</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000' }}>Description of Goods</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'center' }}>HSN/SAC</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'right' }}>Quantity</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'right' }}>Rate</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'center' }}>per</Box>
+                    <Box sx={{ p: 0.6, textAlign: 'right' }}>Amount</Box>
+                  </Box>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '40px 1fr 70px 85px 75px 45px 95px', minHeight: 70 }}>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'center' }}>1</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', fontWeight: 700 }}>ALUMINIUM INGOTS ({form.alloyType})</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'center' }}>7601</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'right', fontWeight: 700 }}>{totalWeight.toFixed(3)} KGS</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'right' }}>{billingCalc.rate.toFixed(2)}</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'center' }}>KGS</Box>
+                    <Box sx={{ p: 0.6, textAlign: 'right', fontWeight: 700 }}>{billingCalc.taxable.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Box>
+                  </Box>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '40px 1fr 70px 85px 75px 45px 95px', borderTop: '1px solid #000', fontWeight: 800 }}>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000' }} />
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'right' }}>Total</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000' }} />
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000', textAlign: 'right' }}>{totalWeight.toFixed(3)} KGS</Box>
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000' }} />
+                    <Box sx={{ p: 0.6, borderRight: '1px solid #000' }} />
+                    <Box sx={{ p: 0.6, textAlign: 'right' }}>Rs. {billingCalc.taxable.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Box>
+                  </Box>
+                </Box>
+
+                <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', border: '1px solid #000', borderTop: 'none' }}>
+                  <Box sx={{ p: 0.8, borderRight: '1px solid #000' }}>
+                    <Typography sx={{ fontSize: '0.68rem' }}>Recd. in Good Condition</Typography>
+                  </Box>
+                  <Box sx={{ p: 0.8, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+                    <Typography sx={{ fontSize: '0.7rem', fontWeight: 700 }}>for ZION METALS</Typography>
+                    <Typography sx={{ fontSize: '0.65rem', mt: 2 }}>Authorised Signatory</Typography>
+                  </Box>
+                </Box>
+              </Box>
+            )}
           </>
         )}
       </DialogContent>
@@ -1036,7 +1455,7 @@ const DispatchDialog = ({ open, onClose, onSave, initial, finishedGoods, custome
       <DialogActions sx={{ px: 2.5, py: 1.75, bgcolor: '#ffffff', borderTop: '1px solid #e2e8f0', gap: 1.25 }}>
         {step > 1 && (
           <Button
-            onClick={() => setStep((s) => (s - 1) as 1 | 2 | 3 | 4)}
+            onClick={() => setStep((s) => (s - 1) as 1 | 2 | 3 | 4 | 5)}
             variant="outlined"
             startIcon={<ArrowLeft size={15} />}
             sx={{
@@ -1053,12 +1472,17 @@ const DispatchDialog = ({ open, onClose, onSave, initial, finishedGoods, custome
           </Button>
         )}
 
-        {step < 4 ? (
+        {step < 5 ? (
           <Button
             fullWidth={step === 1}
             variant="contained"
-            disabled={(step === 1 && !step1Valid) || (step === 2 && !step2Valid) || (step === 3 && !step3Valid)}
-            onClick={() => setStep((s) => (s + 1) as 1 | 2 | 3 | 4)}
+            disabled={
+              (step === 1 && !step1Valid) ||
+              (step === 2 && !step2Valid) ||
+              (step === 3 && !step3Valid) ||
+              (step === 4 && !step4Valid)
+            }
+            onClick={() => setStep((s) => (s + 1) as 1 | 2 | 3 | 4 | 5)}
             startIcon={<ArrowRight size={16} />}
             sx={{
               flex: step > 1 ? 1 : undefined,

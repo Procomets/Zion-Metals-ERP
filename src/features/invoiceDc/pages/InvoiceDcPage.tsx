@@ -15,7 +15,6 @@ import {
   ArrowUp,
   ArrowUpDown,
   Filter,
-  KeyRound,
   Maximize2,
   Minimize2,
   Search,
@@ -40,16 +39,14 @@ import {
   DEFAULT_GST_API_CONFIG,
   type DispatchBillingDoc,
   type DispatchBillingFormData,
-  type GstApiConfig,
 } from '../types/invoiceDc.types';
 import {
   buildBillingDefaultsFromDispatch,
+  cancelGstEInvoice,
   deleteDispatchBillingDoc,
   fmtIsoDateDisplay,
   saveDispatchBillingDoc,
-  saveGstApiConfig,
   subscribeDispatchBillingDocs,
-  subscribeGstApiConfig,
 } from '../services/invoiceDc.service';
 import {
   downloadDeliveryNotePdf,
@@ -58,7 +55,6 @@ import {
   downloadNormalInvoicePdf,
 } from '../utils/invoiceDcPdf';
 import { BillingEditDialog } from '../components/BillingEditDialog';
-import { GstApiConfigDialog } from '../components/GstApiConfigDialog';
 
 type SortKey = 'dispatchNumber' | 'dispatchDateStr' | 'customerName' | 'alloyType' | 'quantityKg' | 'totalAmount';
 
@@ -80,7 +76,7 @@ const InvoiceDcPage = () => {
   const [costEntries, setCostEntries] = useState<CostLedgerEntry[]>([]);
   const [billingDocs, setBillingDocs] = useState<DispatchBillingDoc[]>([]);
   const [taxSettings, setTaxSettings] = useState<TaxIssueSettings>(DEFAULT_TAX_ISSUE_SETTINGS);
-  const [gstConfig, setGstConfig] = useState<GstApiConfig>(DEFAULT_GST_API_CONFIG);
+  const gstConfig = DEFAULT_GST_API_CONFIG;
   const [loading, setLoading] = useState(true);
 
   // Table Controls (erp-table-controls skill pattern)
@@ -96,7 +92,6 @@ const InvoiceDcPage = () => {
 
   // Dialogs
   const [editingForm, setEditingForm] = useState<DispatchBillingFormData | null>(null);
-  const [gstDialogOpen, setGstDialogOpen] = useState(false);
   const [toast, setToast] = useState<{ open: boolean; message: string; severity: 'success' | 'error' | 'info' }>({
     open: false,
     message: '',
@@ -128,14 +123,12 @@ const InvoiceDcPage = () => {
     const unsubAlloys = subscribeAlloys(setAlloys);
     const unsubBilling = subscribeDispatchBillingDocs(setBillingDocs);
     const unsubTax = subscribeTaxIssueSettings(setTaxSettings);
-    const unsubGst = subscribeGstApiConfig(setGstConfig);
 
     return () => {
       active = false;
       unsubAlloys();
       unsubBilling();
       unsubTax();
-      unsubGst();
     };
   }, []);
 
@@ -643,6 +636,41 @@ const InvoiceDcPage = () => {
                           {isConfigured ? 'Edit' : 'Configure'}
                         </Button>
 
+                        {effective.irn && (canEdit || canDelete) && (
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            onClick={async () => {
+                              if (!window.confirm(`Cancel e-Invoice IRN ${effective.irn}?`)) return;
+                              try {
+                                const res = await cancelGstEInvoice(effective.irn, row.savedDoc?.id);
+                                setToast({ open: true, message: res.message, severity: 'success' });
+                              } catch (err: any) {
+                                setToast({
+                                  open: true,
+                                  message: err?.message || 'Failed to cancel e-Invoice.',
+                                  severity: 'error',
+                                });
+                              }
+                            }}
+                            sx={{
+                              textTransform: 'none',
+                              borderRadius: '6px',
+                              fontSize: '0.7rem',
+                              fontWeight: 600,
+                              px: 1.2,
+                              py: 0.25,
+                              width: '100%',
+                              bgcolor: '#FFF7ED',
+                              borderColor: '#FED7AA',
+                              color: '#C2410C',
+                              '&:hover': { bgcolor: '#FFEDD5' },
+                            }}
+                          >
+                            Cancel e-Invoice
+                          </Button>
+                        )}
+
                         {isConfigured && canDelete && (
                           <Button
                             size="small"
@@ -702,22 +730,6 @@ const InvoiceDcPage = () => {
           </p>
         </div>
 
-        <Button
-          variant="outlined"
-          startIcon={<KeyRound size={15} />}
-          onClick={() => setGstDialogOpen(true)}
-          sx={{
-            textTransform: 'none',
-            borderRadius: '10px',
-            fontWeight: 600,
-            fontSize: '0.82rem',
-            bgcolor: '#FFFFFF',
-            color: '#0F172A',
-            borderColor: '#CBD5E1',
-          }}
-        >
-          GST API Settings ({gstConfig.enabled ? 'Connected' : 'Ready'})
-        </Button>
       </div>
 
       {/* Clean Minimal KPI Strip (no icons) */}
@@ -803,17 +815,6 @@ const InvoiceDcPage = () => {
         gstConfig={gstConfig}
         canEdit={canEdit}
         onSave={handleSaveBilling}
-      />
-
-      <GstApiConfigDialog
-        open={gstDialogOpen}
-        onClose={() => setGstDialogOpen(false)}
-        config={gstConfig}
-        canEdit={canEdit}
-        onSave={async (cfg) => {
-          await saveGstApiConfig(cfg);
-          setToast({ open: true, message: 'GST API settings saved to Firebase.', severity: 'success' });
-        }}
       />
 
       <Snackbar

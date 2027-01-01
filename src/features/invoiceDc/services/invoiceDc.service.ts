@@ -395,23 +395,14 @@ export const callGstApiGateway = async (
   ewbGeneratedDate?: string;
   ewbValidUpto?: string;
 }> => {
-  if (!gstConfig.enabled || !gstConfig.clientId || !gstConfig.clientSecret) {
-    return {
-      ok: false,
-      message:
-        'GST API keys are not configured yet. Open "GST API Settings" to add your GSP Client ID, Client Secret, API Username/Password, and Gateway URL.',
-    };
-  }
-
   const endpoint =
-    mode === 'EINVOICE' ? gstConfig.eInvoiceEndpoint.trim() : gstConfig.ewayBillEndpoint.trim();
-
-  if (!endpoint) {
-    return {
-      ok: false,
-      message: `No ${mode === 'EINVOICE' ? 'e-Invoice' : 'e-Way Bill'} endpoint URL configured in GST API Settings.`,
-    };
-  }
+    mode === 'EINVOICE'
+      ? gstConfig.eInvoiceEndpoint.trim() ||
+        import.meta.env.VITE_GST_E_INVOICE_ENDPOINT ||
+        'https://zion-metals-erp.vercel.app/api/generateEInvoice'
+      : gstConfig.ewayBillEndpoint.trim() ||
+        import.meta.env.VITE_GST_E_WAY_BILL_ENDPOINT ||
+        'https://zion-metals-erp.vercel.app/api/generateEWayBill';
 
   const payload = buildNicEInvoicePayload(billing, taxSettings);
   const res = await fetch(endpoint, {
@@ -445,4 +436,38 @@ export const callGstApiGateway = async (
     ewbGeneratedDate: data.EwbDt || data.ewbGeneratedDate,
     ewbValidUpto: data.EwbValidTill || data.ewbValidUpto,
   };
+};
+
+export const cancelGstEInvoice = async (
+  irn: string,
+  billingId?: string,
+  cnlRsn = '1',
+  cnlRem = 'Cancelled from Zion Metals ERP'
+): Promise<{ ok: boolean; message: string }> => {
+  const endpoint =
+    import.meta.env.VITE_GST_CANCEL_E_INVOICE_ENDPOINT ||
+    'https://zion-metals-erp.vercel.app/api/cancelEInvoice';
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ irn, cnlRsn, cnlRem }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Cancel e-Invoice failed (${res.status}): ${errText || res.statusText}`);
+  }
+
+  if (billingId) {
+    await updateDoc(doc(db, BILLING_COL, billingId), {
+      irn: '',
+      ackNo: '',
+      ackDate: '',
+      signedQRCode: '',
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  return { ok: true, message: 'e-Invoice IRN cancelled successfully.' };
 };

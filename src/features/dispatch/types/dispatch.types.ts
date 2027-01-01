@@ -37,6 +37,22 @@ export interface DispatchEntry {
   driverName: string;
   remarks: string;
 
+  // Pricing, GST & Invoice/DC Details
+  sellingPricePerKg?: number;
+  gstType?: 'IGST' | 'CGST_SGST' | 'CUSTOM_GST' | 'NO_GST';
+  cgstRate?: number;
+  sgstRate?: number;
+  igstRate?: number;
+  paymentTerms?: string;
+  buyerOrderNo?: string;
+  buyerOrderDate?: string;
+  dispatchedThrough?: string;
+  destination?: string;
+  billOfLadingNo?: string;
+  termsOfDelivery?: string;
+  transporterName?: string;
+  approxDistanceKm?: number;
+
   // Audit
   createdBy: string;
   createdAt: Timestamp;
@@ -44,6 +60,8 @@ export interface DispatchEntry {
 }
 
 // ─── Form Data ────────────────────────────────────────────────────────────────
+export type DispatchGstType = 'IGST' | 'CGST_SGST' | 'CUSTOM_GST' | 'NO_GST';
+
 export interface DispatchFormData {
   dispatchDate: string;            // ISO date string for the form
   customerId: string;
@@ -53,6 +71,20 @@ export interface DispatchFormData {
   vehicleNumber: string;
   driverName: string;
   remarks: string;
+  sellingPricePerKg: number | '';
+  gstType: DispatchGstType;
+  cgstRate: number | '';
+  sgstRate: number | '';
+  igstRate: number | '';
+  paymentTerms: string;
+  buyerOrderNo: string;
+  buyerOrderDate: string;
+  dispatchedThrough: string;
+  destination: string;
+  billOfLadingNo: string;
+  termsOfDelivery: string;
+  transporterName: string;
+  approxDistanceKm: number | '';
 }
 
 export interface DispatchItemForm {
@@ -73,4 +105,18 @@ export const getEmptyDispatchForm = (): DispatchFormData => ({
   vehicleNumber: '',
   driverName: '',
   remarks: '',
+  sellingPricePerKg: '',
+  gstType: 'CGST_SGST',
+  cgstRate: 9,
+  sgstRate: 9,
+  igstRate: 0,
+  paymentTerms: 'IMMEDIATE',
+  buyerOrderNo: '',
+  buyerOrderDate: '',
+  dispatchedThrough: 'BY ROAD',
+  destination: '',
+  billOfLadingNo: '',
+  termsOfDelivery: '',
+  transporterName: '',
+  approxDistanceKm: '',
 });

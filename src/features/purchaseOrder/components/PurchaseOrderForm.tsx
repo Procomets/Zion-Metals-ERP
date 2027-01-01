@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import type {
   PurchaseOrder,
+  PurchaseOrderCategory,
   PurchaseOrderFormData,
   PurchaseOrderItem,
 } from '../types/purchaseOrder.types';
@@ -34,6 +35,7 @@ interface Props {
   open: boolean;
   onClose: () => void;
   initialData?: PurchaseOrder | null;
+  poCategory?: PurchaseOrderCategory;
   onSave: (formData: PurchaseOrderFormData, andGeneratePdf: boolean) => Promise<void>;
   nextPoNumberSuggestion: string;
   isSaving: boolean;
@@ -48,6 +50,7 @@ export const PurchaseOrderForm: React.FC<Props> = ({
   open,
   onClose,
   initialData,
+  poCategory = 'OUR_PO',
   onSave,
   nextPoNumberSuggestion,
   isSaving,
@@ -85,7 +88,9 @@ export const PurchaseOrderForm: React.FC<Props> = ({
     setFormError('');
     if (initialData) {
       setFormData({
+        poCategory: initialData.poCategory || poCategory,
         poNumber: initialData.poNumber,
+        customerPoRef: initialData.customerPoRef || '',
         date: initialData.date,
         vendorId: initialData.vendorId,
         vendorName: initialData.vendorName,

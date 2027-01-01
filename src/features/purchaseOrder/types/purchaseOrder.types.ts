@@ -1,5 +1,7 @@
 import { Timestamp } from 'firebase/firestore';
 
+export type PurchaseOrderCategory = 'OUR_PO' | 'CUSTOMER_PO';
+
 export interface PurchaseOrderItem {
   id: string;
   siNo: number;
@@ -18,7 +20,9 @@ export interface PurchaseOrderTerms {
 
 export interface PurchaseOrder {
   id: string;
+  poCategory?: PurchaseOrderCategory;
   poNumber: string;
+  customerPoRef?: string;
   date: string; // DD/MM/YYYY
   vendorId?: string;
   vendorName: string;
@@ -40,7 +44,9 @@ export interface PurchaseOrder {
 }
 
 export interface PurchaseOrderFormData {
+  poCategory?: PurchaseOrderCategory;
   poNumber: string;
+  customerPoRef?: string;
   date: string;
   vendorId?: string;
   vendorName: string;

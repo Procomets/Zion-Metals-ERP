@@ -37,8 +37,6 @@ const ROUTE_TITLES: Array<{ match: string; title: string }> = [
   { match: '/invoice-dc', title: 'Invoice & DC Generation' },
   { match: '/raw-material-sales', title: 'Raw Material Sales' },
   { match: '/cost-ledger', title: 'Cost Ledger' },
-  { match: '/expense-register', title: 'Expense Register' },
-  { match: '/production-wages', title: 'Production Wages' },
   { match: '/employee-master', title: 'Employee Master' },
   { match: '/master-controller', title: 'Material Master' },
   { match: '/vendor-master', title: 'Vendor Master' },
